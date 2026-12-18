@@ -33,6 +33,8 @@ Prvi administrator stvara se samo ako u bazi nema korisnika; kasnije izmjene `AD
 
 Svaki obični korisnik pristupa samo vlastitim klijentima, artiklima i ispisima. Administratori vide i uređuju sve evidencije, a pri dodavanju klijenta ili artikla mogu odabrati aktivnog korisnika. Ispis može sadržavati samo klijenta i artikle istog korisnika. Brisanjem korisnika njegovi podaci ostaju dostupni administratorima, označeni kao podaci obrisanog korisnika; ponovno stvaranje računa s istim imenom ne daje pristup tim podacima.
 
+Administrator može gumbom **Promijeni vlasnika** prenijeti klijenta, artikal ili ispis na postojećeg korisnika. Prije potvrde prikazuju se svi povezani klijenti, artikli i ispisi koji se prenose zajedno, uključujući posredno povezane zapise. Količine se ne mijenjaju. Ako novi vlasnik već ima isti VIN, naziv ili serijski broj artikla, prijenos se odbija bez promjena; najprije treba riješiti sukob. Prijenos zahtijeva MongoDB replica set.
+
 ## Korištenje
 
 - U odjeljcima **Klijenti** i **Artikli** dodajte, uredite ili obrišite podatke.

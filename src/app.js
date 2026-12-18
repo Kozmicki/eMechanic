@@ -8,6 +8,7 @@ const articleRoutes = require('./routes/articles');
 const recordRoutes = require('./routes/records');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
+const transferRoutes = require('./routes/transfers');
 const searchController = require('./controllers/search');
 const { currentUser, requireUser } = require('./middleware/auth');
 const errorHandler = require('./middleware/errorHandler');
@@ -38,6 +39,7 @@ function createApp({ sessionSecret, cookieSecure = false, trustProxy = false }) 
   app.use('/api', requireUser);
   app.get('/api/search', searchController.list);
   app.use('/api/users', userRoutes);
+  app.use('/api/transfers', transferRoutes);
   app.use('/api/clients', clientRoutes);
   app.use('/api/articles', articleRoutes);
   app.use('/api/records', recordRoutes);

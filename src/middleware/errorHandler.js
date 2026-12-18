@@ -1,5 +1,6 @@
 module.exports = (error, req, res, next) => {
   if (error.status && error.status < 500) return res.status(error.status).json({ message: error.message });
+  if (error.name === 'VersionError') return res.status(409).json({ message: 'Podaci su u međuvremenu promijenjeni. Ponovno učitajte stranicu.' });
   if (error.status === 503) {
     console.error(error.message);
     return res.status(503).json({ message: error.message });

@@ -12,6 +12,8 @@ const vehicleServices = ['Veliki servis', 'Mali servis', 'Ulje i filteri', 'Osta
 const detailedServices = { majorService: 'Veliki servis', minorService: 'Mali servis' };
 const ownerText = (owner) => state.user?.role === 'admin'
   ? `Korisnik: ${state.users.find((user) => user._id === owner)?.username || 'obrisani korisnik'}` : '';
+const transferButton = (type, id, style = 'action') => state.user?.role === 'admin'
+  ? `<button type="button" class="${style}" data-transfer-type="${type}" data-transfer-id="${id}">Promijeni vlasnika</button>` : '';
 $('.footer-year').textContent = new Date().getFullYear();
 
 async function api(path, options = {}) {
@@ -65,7 +67,7 @@ function clientRows(clients) {
       vehicle.powerKw != null ? `${vehicle.powerKw} kW` : null, vehicle.engineCc != null ? `${vehicle.engineCc} cm³` : null,
       vehicle.productionYear != null ? `Godina: ${vehicle.productionYear}` : null
     ].filter((value) => value != null).join(' · '))}</small>`).join('<br>') || '—'}</td>
-    <td><div class="actions"><button class="action" data-view-client="${client._id}">Detalji</button><button class="action" data-edit-client="${client._id}">Uredi</button><button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
+    <td><div class="actions"><button class="action" data-view-client="${client._id}">Detalji</button><button class="action" data-edit-client="${client._id}">Uredi</button>${transferButton('clients', client._id)}<button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
   </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema klijenata za prikaz.</td></tr>';
 }
 
@@ -83,7 +85,7 @@ function articleRows(articles) {
     <td><button type="button" class="detail-link" data-view-article="${article._id}">${escapeHtml(article.name)}</button>${ownerText(article.owner) ? `<small>${escapeHtml(ownerText(article.owner))}</small>` : ''}${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(serialText(article.serialNumber))}</td><td>${escapeHtml(serialText(article.oeNumbers || []) || '—')}</td>
     <td>${escapeHtml(article.manufacturer)}<small>${escapeHtml(article.model)}</small></td>
     <td>${article.quantity === 0 ? '<span class="stock-empty">0 · Nema na zalihi</span>' : article.quantity}</td><td>${priceText(article.price)}</td>
-    <td><div class="actions"><button class="action" data-view-article="${article._id}">Detalji</button><button class="action" data-edit-article="${article._id}">Uredi</button><button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
+    <td><div class="actions"><button class="action" data-view-article="${article._id}">Detalji</button><button class="action" data-edit-article="${article._id}">Uredi</button>${transferButton('articles', article._id)}<button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
   </tr>`).join('') || '<tr><td class="empty" colspan="7">Nema artikala za prikaz.</td></tr>';
 }
 
@@ -320,14 +322,14 @@ function showRecord(record) {
     <div class="total">Ukupno: ${total}</div>${record.note ? `<div class="document-note"><strong>Napomena:</strong><br>${escapeHtml(record.note)}</div>` : ''}
     <p class="document-disclaimer">Ovaj dokument služi za evidenciju i nije fiskalni račun.</p>`;
   $('#record-admin-actions').innerHTML = state.user?.role === 'admin'
-    ? `<button type="button" class="button secondary" data-edit-record="${record._id}">Uredi</button> <button type="button" class="button secondary" data-delete-record="${record._id}">Obriši</button>` : '';
+    ? `<button type="button" class="button secondary" data-edit-record="${record._id}">Uredi</button> ${transferButton('records', record._id, 'button secondary')} <button type="button" class="button secondary" data-delete-record="${record._id}">Obriši</button>` : '';
   $('#record-dialog').showModal();
 }
 
 function renderResults(target, records, { showHeading = true } = {}) {
   records.forEach((record) => state.records.set(record._id, record));
   target.innerHTML = `${showHeading ? `<section class="search-group search-group-records" aria-labelledby="date-records-heading"><div class="search-group-heading"><h2 id="date-records-heading">Ispisi</h2><span class="search-count">Pronađeno: ${records.length}</span></div>` : ''}<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Klijent</th><th>Artikli</th><th></th></tr></thead><tbody>${records.map((record) =>
-    `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><strong>${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</strong>${ownerText(record.owner) ? `<small>${escapeHtml(ownerText(record.owner))}</small>` : ''}${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item) => `${escapeHtml(item.name)} (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button><button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>${showHeading ? '</section>' : ''}`;
+    `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><strong>${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</strong>${ownerText(record.owner) ? `<small>${escapeHtml(ownerText(record.owner))}</small>` : ''}${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item) => `${escapeHtml(item.name)} (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button>${transferButton('records', record._id)}<button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>${showHeading ? '</section>' : ''}`;
 }
 
 function renderGlobalResults(result) {
@@ -343,6 +345,57 @@ function renderGlobalResults(result) {
     <div id="search-record-results"></div></section>`;
   renderResults($('#search-record-results'), result.records, { showHeading: false });
 }
+
+async function openTransfer(type, id) {
+  await refreshUsers();
+  const group = await api(`/transfers/${type}/${id}`);
+  const form = $('#transfer-form');
+  form.reset();
+  $('.form-error', form).hidden = true;
+  form.dataset.type = type;
+  form.dataset.id = id;
+  form.dataset.fingerprint = group.fingerprint;
+  const describe = (entries, label, name) => `<section><strong>${label}: ${entries.length}</strong><ul>${entries.map((entry) =>
+    `<li>${escapeHtml(name(entry))} · ${escapeHtml(ownerText(entry.owner))}</li>`).join('')}</ul></section>`;
+  $('#transfer-preview').innerHTML = describe(group.clients, 'Klijenti', (entry) => `${entry.firstName} ${entry.lastName}${entry.company ? ` · ${entry.company}` : ''}`) +
+    describe(group.articles, 'Artikli', (entry) => entry.name) +
+    describe(group.records, 'Ispisi', (entry) => `${entry.date || 'Bez datuma'} · ${entry.client?.firstName || ''} ${entry.client?.lastName || ''} · ${entry._id}`);
+  form.elements.owner.innerHTML = '<option value="">Odaberite korisnika</option>' +
+    state.users.map((user) => `<option value="${escapeHtml(user._id)}">${escapeHtml(user.username)}</option>`).join('');
+  if ($('#record-dialog').open) $('#record-dialog').close();
+  $('#transfer-dialog').showModal();
+}
+
+$('#transfer-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = $('button[type="submit"]', form);
+  button.disabled = true;
+  run(async () => {
+    try {
+      await api(`/transfers/${form.dataset.type}/${form.dataset.id}`, {
+        method: 'POST', body: JSON.stringify({ owner: form.elements.owner.value, fingerprint: form.dataset.fingerprint })
+      });
+      $('#transfer-dialog').close();
+      if (state.editRecord) resetRecordForm();
+      const hadSearch = Boolean($('#search-results').children.length);
+      const hadDates = Boolean($('#date-results').children.length);
+      state.records.clear();
+      $('#search-results').replaceChildren();
+      $('#date-results').replaceChildren();
+      try {
+        await refresh();
+        if (hadSearch) renderGlobalResults(await api(`/search?${new URLSearchParams(new FormData($('#search-form')))}`));
+        if (hadDates) renderResults($('#date-results'), await api(`/records?${new URLSearchParams(new FormData($('#date-search-form')))}`));
+        notice('Vlasnik povezanih podataka je promijenjen.');
+      } catch (error) {
+        notice(`Vlasnik je promijenjen, ali osvježavanje nije uspjelo. Ponovno učitajte stranicu. ${error.message}`, true);
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }, form);
+});
 
 function resetRecordForm() {
   state.editRecord = null;
@@ -407,6 +460,7 @@ $('#print-record').addEventListener('click', () => window.print());
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.dataset.transferType) run(() => openTransfer(button.dataset.transferType, button.dataset.transferId));
   if (button.dataset.close) document.getElementById(button.dataset.close).close();
   if (button.dataset.viewClient) showEntityDetails('client', button.dataset.viewClient);
   if (button.dataset.viewArticle) showEntityDetails('article', button.dataset.viewArticle);

@@ -27,6 +27,10 @@ test('samostalni MongoDB odbija ispis bez promjene zaliha', { skip: !process.env
     }
     await request('/auth/login', { username: 'admin', password: 'test-admin-password' });
     const client = (await request('/clients', { firstName: 'Ana', lastName: 'Test', phone: '123', address: 'Adresa' })).body;
+    const preview = await request(`/transfers/clients/${client._id}`);
+    const adminId = client.owner;
+    const transfer = await request(`/transfers/clients/${client._id}`, { owner: adminId, fingerprint: preview.body.fingerprint });
+    assert.equal(transfer.status, 503);
     const article = (await request('/articles', {
       serialNumber: '1', name: 'Test', manufacturer: 'Test', model: 'A', quantity: 3, price: 1
     })).body;

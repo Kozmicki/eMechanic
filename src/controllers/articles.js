@@ -21,6 +21,9 @@ exports.create = async (req, res) => {
 };
 
 exports.update = async (req, res) => {
+  if (Object.hasOwn(req.body || {}, 'owner')) {
+    throw httpError(req.user.role === 'admin' ? 400 : 403, 'Vlasništvo može promijeniti samo administrator putem prijenosa.');
+  }
   const article = await Article.findOne({ _id: req.params.id, ...ownerScope(req.user) });
   if (!article) throw httpError(404, 'Artikal nije pronađen.');
   const version = req.body?.__v === undefined ? article.__v : req.body.__v;

@@ -6,6 +6,7 @@ const { isDate, httpError } = require('../utils/validation');
 const { searchTerm, clientFilter, articleFilter, recordFilter } = require('../utils/search');
 const { serialNumbersOf } = require('../utils/serialNumbers');
 const { ownerScope } = require('../utils/ownership');
+const { transaction } = require('../utils/transaction');
 
 exports.list = async (req, res) => {
   const { from, to } = req.query;
@@ -29,6 +30,7 @@ exports.list = async (req, res) => {
 };
 
 function parseRecord(body) {
+  if (Object.hasOwn(body || {}, 'owner')) throw httpError(400, 'Vlasništvo ispisa mijenja se putem prijenosa.');
   const { clientId, items, date, note = '' } = body || {};
   if (typeof clientId !== 'string' || !mongoose.isObjectIdOrHexString(clientId)) throw httpError(400, 'Odaberite valjanog klijenta.');
   if (!isDate(date)) throw httpError(400, 'Odaberite valjan datum.');
@@ -97,20 +99,6 @@ async function changeStock(oldRecord, desired, owner, session) {
   return { articleMap, missingArticles };
 }
 
-async function transaction(action) {
-  const session = await mongoose.startSession();
-  try {
-    return await session.withTransaction(() => action(session));
-  } catch (error) {
-    if (error.code === 20 && error.message.includes('Transaction numbers are only allowed')) {
-      throw httpError(503, 'Spremanje ispisa zahtijeva MongoDB replica set. Pogledajte upute za pokretanje u README-u.');
-    }
-    throw error;
-  } finally {
-    await session.endSession();
-  }
-}
-
 function requireVersion(body) {
   if (!Number.isSafeInteger(body?.__v) || body.__v < 0) {
     throw httpError(400, 'Verzija ispisa nije valjana.');
@@ -126,9 +114,9 @@ async function findEditable(id, version, user, session) {
 }
 
 async function saveRecord(data, oldRecord, user, session) {
-  const client = await Client.findOne({
+  const client = await Client.findOneAndUpdate({
     _id: data.clientId, ...(oldRecord ? { owner: oldRecord.owner } : ownerScope(user))
-  }).session(session).lean();
+  }, { $inc: { __v: 1 } }, { session, returnDocument: 'after', timestamps: false }).lean();
   if (!client) throw httpError(404, 'Odabrani klijent više ne postoji.');
   const { articleMap, missingArticles } = await changeStock(oldRecord, data.quantities, client.owner, session);
   const snapshots = data.items.map((item) => {

@@ -30,7 +30,7 @@ const clientSchema = new mongoose.Schema({
   note: { type: String, trim: true, maxlength: 2000, default: '' },
   vehicles: { type: [vehicleSchema], default: [], validate: (vehicles) => vehicles.length <= 100 },
   vinKeys: { type: [String], default: [], select: false }
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 
 clientSchema.index({ owner: 1, vinKeys: 1 }, { unique: true, partialFilterExpression: { vinKeys: { $type: 'string' } } });
 
