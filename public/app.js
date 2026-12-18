@@ -227,17 +227,24 @@ function showRecord(record) {
   $('#record-dialog').showModal();
 }
 
-function renderResults(target, records) {
+function renderResults(target, records, { showHeading = true } = {}) {
   records.forEach((record) => state.records.set(record._id, record));
-  target.innerHTML = `<p class="results-title">Pronađeno ispisa: ${records.length}</p><div class="table-wrap"><table><thead><tr><th>Datum</th><th>Klijent</th><th>Artikli</th><th></th></tr></thead><tbody>${records.map((record) =>
+  target.innerHTML = `${showHeading ? `<p class="results-title">Pronađeno ispisa: ${records.length}</p>` : ''}<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Klijent</th><th>Artikli</th><th></th></tr></thead><tbody>${records.map((record) =>
     `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><strong>${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</strong>${ownerText(record.owner) ? `<small>${escapeHtml(ownerText(record.owner))}</small>` : ''}${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item) => `${escapeHtml(item.name)} (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button><button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>`;
 }
 
 function renderGlobalResults(result) {
   const target = $('#search-results');
-  target.innerHTML = `<p class="results-title">Klijenti: ${result.clients.length}</p><div class="table-wrap"><table><thead><tr><th>Ime i prezime</th><th>Tvrtka</th><th>Telefon</th><th>Adresa</th><th>Vozila</th><th></th></tr></thead><tbody>${clientRows(result.clients)}</tbody></table></div>
-    <p class="results-title">Artikli: ${result.articles.length}</p><div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski brojevi</th><th>OE brojevi</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody>${articleRows(result.articles)}</tbody></table></div><div id="search-record-results"></div>`;
-  renderResults($('#search-record-results'), result.records);
+  target.innerHTML = `<section class="search-group search-group-clients" aria-labelledby="search-clients-heading">
+    <div class="search-group-heading"><h2 id="search-clients-heading">Klijenti</h2><span class="search-count">Pronađeno: ${result.clients.length}</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Ime i prezime</th><th>Tvrtka</th><th>Telefon</th><th>Adresa</th><th>Vozila</th><th></th></tr></thead><tbody>${clientRows(result.clients)}</tbody></table></div></section>
+    <section class="search-group search-group-articles" aria-labelledby="search-articles-heading">
+    <div class="search-group-heading"><h2 id="search-articles-heading">Artikli</h2><span class="search-count">Pronađeno: ${result.articles.length}</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski brojevi</th><th>OE brojevi</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody>${articleRows(result.articles)}</tbody></table></div></section>
+    <section class="search-group search-group-records" aria-labelledby="search-records-heading">
+    <div class="search-group-heading"><h2 id="search-records-heading">Ispisi</h2><span class="search-count">Pronađeno: ${result.records.length}</span></div>
+    <div id="search-record-results"></div></section>`;
+  renderResults($('#search-record-results'), result.records, { showHeading: false });
 }
 
 function resetRecordForm() {

@@ -2,3 +2,12 @@
 .out-of-stock td:first-child strong{color:#9ba8b7}.stock-empty{color:#9b6670;font-weight:700}.article-note{white-space:pre-wrap;overflow-wrap:anywhere;max-width:300px}
 .app>main{display:flex;flex-direction:column}.app>main>.content{width:100%;flex:1}.app-footer{padding:18px 48px;border-top:1px solid #e8edf4;color:#8290a4;font-size:12px;line-height:1.6}.app-footer span:last-child{margin-left:8px}.login-card .app-footer{padding:18px 0 0;margin-top:30px;font-size:11px}@media(max-width:800px){.app-footer{padding:18px}}
 .vehicle-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 40px;gap:12px;align-items:end;margin-bottom:13px}@media(max-width:520px){.vehicle-row{grid-template-columns:repeat(2,minmax(0,1fr))}.vehicle-row .remove-vehicle{width:40px}}
+#search-results:not(:empty){display:grid;gap:20px;padding:24px;background:#f5f7fb}
+.search-group{min-width:0;overflow:hidden;background:#fff;border:1px solid #e3e9f1;border-radius:10px;box-shadow:0 3px 12px #2436550a}
+.search-group-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;border-left:4px solid}
+.search-group-heading h2{margin:0;color:#26354b;font-size:16px}
+.search-count{color:#60738c;background:#f2f5f9;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.search-group-clients .search-group-heading{border-color:#4476b7}
+.search-group-articles .search-group-heading{border-color:#df9a2c}
+.search-group-records .search-group-heading{border-color:#4d9777}
+@media(max-width:520px){#search-results:not(:empty){padding:14px;gap:14px}.search-group-heading{padding:14px}}
