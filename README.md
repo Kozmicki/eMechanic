@@ -2,39 +2,6 @@
 
 Web aplikacija za evidenciju klijenata, artikala i ispisa, izrađena u Node.js-u, Expressu i MongoDB-u.
 
-## Pokretanje
-
-Potrebni su Node.js 20.19 ili noviji i MongoDB replica set (lokalni s jednim članom ili MongoDB Atlas). Replica set potreban je za transakcije koje istodobno spremaju ispis i umanjuju količine.
-
-1. Instalirajte pakete: `npm install`.
-2. U datoteci `.env` podesite `MONGODB_URI`, `SESSION_SECRET` (jedinstveni tajni niz od najmanje 32 znaka) i `ADMIN_PASSWORD` (najmanje 12 znakova). Po želji promijenite `ADMIN_USERNAME`, `PORT` i `HOST`. Vrijednosti u `.env` i `.env.example` služe kao primjeri; prije pokretanja obvezno promijenite tajni ključ i lozinku. Zadani `HOST` dopušta pristup samo s ovog računala.
-3. Pokrenite MongoDB te aplikaciju naredbom `npm run dev` (nodemon) ili `npm start`.
-4. Otvorite `http://localhost:3000` ili port koji ste postavili i prijavite se administratorskim podacima iz `.env`.
-
-Datoteka `.env` nije namijenjena objavi i isključena je iz Gita. Za MongoDB Atlas zamijenite primjer URI-ja stvarnom poveznicom i prema potrebi dopustite pristup svojoj IP adresi.
-
-### Lokalni MongoDB replica set
-
-Ako MongoDB već radi kao samostalni poslužitelj, najprije ga zaustavite i napravite sigurnosnu kopiju postojeće mape s podacima. Pokrenite ga s opcijom `--replSet rs0`, koristeći svoju postojeću mapu za podatke i port. Primjer za sačuvane podatke iz početnog isprobavanja:
-
-```sh
-mongod --dbpath .local-mongodb-data --port 29071 --bind_ip 127.0.0.1 --replSet rs0
-```
-
-U drugom terminalu, samo pri prvom postavljanju, inicijalizirajte replica set:
-
-```sh
-node -e "require('mongoose').mongo.MongoClient.connect('mongodb://127.0.0.1:29071/?directConnection=true').then(async c => { await c.db('admin').command({replSetInitiate: {_id: 'rs0', members: [{_id: 0, host: '127.0.0.1:29071'}]}}); await c.close(); }).catch(e => { console.error(e.message); process.exitCode = 1; })"
-```
-
-U `.env` za ovaj primjer postavite `MONGODB_URI=mongodb://127.0.0.1:29071/emechanic_browser_test?replicaSet=rs0`. Za drugi port prilagodite obje naredbe i URI. Pri svakom sljedećem pokretanju koristite `--replSet rs0`, ali ne ponavljajte inicijalizaciju.
-
-Prvi administrator stvara se samo ako u bazi nema korisnika; kasnije izmjene `ADMIN_USERNAME` ili `ADMIN_PASSWORD` u `.env` ne mijenjaju postojeći račun. Administrator u odjeljku **Administracija** može dodavati korisnike i administratore, mijenjati im lozinke i brisati obične korisnike. Administratorske račune nije moguće brisati iz sučelja. Promjena lozinke odjavljuje postojeće sesije tog korisnika.
-
-Svaki obični korisnik pristupa samo vlastitim klijentima, artiklima i ispisima. Administratori vide i uređuju sve evidencije, a pri dodavanju klijenta ili artikla mogu odabrati aktivnog korisnika. Ispis može sadržavati samo klijenta i artikle istog korisnika. Brisanjem korisnika njegovi podaci ostaju dostupni administratorima, označeni kao podaci obrisanog korisnika; ponovno stvaranje računa s istim imenom ne daje pristup tim podacima.
-
-Administrator može gumbom **Promijeni vlasnika** prenijeti klijenta, artikal ili ispis na postojećeg korisnika. Prije potvrde prikazuju se svi povezani klijenti, artikli i ispisi koji se prenose zajedno, uključujući posredno povezane zapise. Količine se ne mijenjaju. Ako novi vlasnik već ima isti VIN, naziv ili serijski broj artikla, prijenos se odbija bez promjena; najprije treba riješiti sukob. Prijenos zahtijeva MongoDB replica set.
-
 ## Korištenje
 
 - U odjeljcima **Klijenti** i **Artikli** dodajte, uredite ili obrišite podatke.
