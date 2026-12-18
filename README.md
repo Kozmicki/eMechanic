@@ -36,8 +36,8 @@ Svaki obični korisnik pristupa samo vlastitim klijentima, artiklima i ispisima.
 ## Korištenje
 
 - U odjeljcima **Klijenti** i **Artikli** dodajte, uredite ili obrišite podatke.
-- Klijentu možete dodati više vozila s nazivom, registracijom i obveznim VIN brojem te neobveznom snagom u kW, obujmom motora u cm³ i godinom proizvodnje. VIN mora biti jedinstven među vozilima istog korisnika, neovisno o velikim i malim slovima i razmacima na početku ili kraju.
-- Za svako vozilo možete označiti servise i radove te unijeti jedan neobvezni datum. Naknadnim uređivanjem mijenja se taj odabir; ne čuva se zasebna povijest servisa.
+- Klijentu možete dodati više vozila s obveznim nazivom, registracijom, VIN brojem, snagom u kW, obujmom motora u cm³ i godinom proizvodnje. VIN mora biti jedinstven među vozilima istog korisnika, neovisno o velikim i malim slovima i razmacima na početku ili kraju. Postojećim vozilima bez tih podataka potrebno ih je dopuniti pri uređivanju klijenta.
+- Za svako vozilo možete neobvezno označiti servise i radove te, ako je barem jedan odabran, unijeti jedan neobvezni datum. Ako uklonite sve odabire, datum se prazni. Naknadnim uređivanjem mijenja se taj odabir; ne čuva se zasebna povijest servisa.
 - Klikom na ime klijenta ili naziv artikla otvara se pregled svih njegovih podataka.
 - Artikal može imati više serijskih brojeva odvojenih zarezom. Svaki broj mora biti jedinstven među artiklima istog korisnika i unutar istog artikla, kao i naziv artikla, neovisno o velikim i malim slovima; proizvođač i model smiju se ponavljati. I kod klijenata i kod artikala možete upisati neobveznu napomenu.
 - Cijena artikla nije obvezna. Ako na ispisu nedostaje cijena neke stavke, ukupni iznos ne prikazuje se kao izračunat. Unesena cijena 0 razlikuje se od neunesene cijene.

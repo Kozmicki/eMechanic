@@ -59,6 +59,19 @@ test('postojeći jedinstveni indeks štiti stare i nove serijske brojeve', { ski
       return { status: response.status, body: await response.json() };
     }
     await request('/auth/login', 'POST', { username: 'admin', password: 'test-admin-password' });
+    const oldWithoutDetails = await clients.insertOne({
+      owner: admin._id, firstName: 'Stariji', lastName: 'Klijent', phone: '1', address: 'A',
+      vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'OLD-WITHOUT-DETAILS' }]
+    });
+    const partialUpdate = await request(`/clients/${oldWithoutDetails.insertedId}`, 'PUT', {
+      firstName: 'Stariji', lastName: 'Klijent', phone: '2', address: 'A'
+    });
+    assert.equal(partialUpdate.status, 200);
+    assert.equal(partialUpdate.body.vehicles[0].vin, 'OLD-WITHOUT-DETAILS');
+    assert.equal((await request(`/clients/${oldWithoutDetails.insertedId}`, 'PUT', {
+      firstName: 'Stariji', lastName: 'Klijent', phone: '2', address: 'A',
+      vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'OLD-WITHOUT-DETAILS' }]
+    })).status, 400);
     const missingVin = await request(`/clients/${oldClient.insertedId}`, 'PUT', {
       firstName: 'Stari', lastName: 'Klijent', phone: '1', address: 'A',
       vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'VIN-STARI' }, { name: 'Bez VIN', registration: 'ST', vin: '' }]

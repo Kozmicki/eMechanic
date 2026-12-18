@@ -59,7 +59,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
       vehicles: [
         { name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234', powerKw: 93.5, engineCc: 1968, productionYear: 2021,
           serviceTypes: ['Veliki servis', 'Kočnice naprijed'], serviceDate: '2023-01-26' },
-        { name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 0, engineCc: 0, productionYear: null,
+        { name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 0, engineCc: 0, productionYear: 2011,
           serviceTypes: ['Mali servis'], serviceDate: '' }
       ]
     })).body;
@@ -84,18 +84,22 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     ]) {
       assert.equal((await request('/clients', 'POST', {
         firstName: 'N', lastName: 'N', phone: '1', address: 'A',
-        vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'INVALID', ...fields }]
+        vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'INVALID', powerKw: 70, engineCc: 1600, productionYear: 2011, ...fields }]
       })).status, 400);
     }
     for (const query of ['Kočnice naprijed', '26.01.2023']) {
       assert.equal((await request(`/search?q=${encodeURIComponent(query)}`)).body.clients.some((item) => item._id === client._id), true);
     }
-    for (const [field, value] of [['powerKw', -1], ['powerKw', 'bad'], ['engineCc', -1], ['engineCc', 1.5], ['productionYear', 0], ['productionYear', 10000]]) {
+    for (const [field, value] of [['powerKw', -1], ['powerKw', 'bad'], ['engineCc', -1], ['engineCc', 1.5], ['productionYear', 0], ['productionYear', 10000], ...['powerKw', 'engineCc', 'productionYear'].flatMap((field) => [[field, null], [field, undefined]])]) {
       assert.equal((await request('/clients', 'POST', {
         firstName: 'N', lastName: 'N', phone: '1', address: 'A',
-        vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'INVALID', [field]: value }]
+        vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'INVALID', powerKw: 70, engineCc: 1600, productionYear: 2011, [field]: value }]
       })).status, 400);
     }
+    assert.equal((await request('/clients', 'POST', {
+      firstName: 'N', lastName: 'N', phone: '1', address: 'A',
+      vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'INVALID', powerKw: 70, engineCc: 1600, productionYear: 2011, serviceTypes: [], serviceDate: '2024-01-01' }]
+    })).status, 400);
     for (const query of ['93,5', '1968', '2021']) {
       assert.equal((await request(`/search?q=${encodeURIComponent(query)}`)).body.clients.some((item) => item._id === client._id), true);
     }
@@ -103,20 +107,20 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
       firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: [{ name: 'Golf', registration: 'ZG', vin: '' }]
     })).status, 400);
     assert.equal((await request('/clients', 'POST', {
-      firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: [{ name: 'Golf', registration: 'ZG', vin: ' wvw12345678901234 ' }]
+      firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: [{ name: 'Golf', registration: 'ZG', vin: ' wvw12345678901234 ', powerKw: 70, engineCc: 1600, productionYear: 2011 }]
     })).status, 409);
     assert.equal((await request('/clients', 'POST', {
       firstName: 'N', lastName: 'N', phone: '1', address: 'A',
-      vehicles: [{ name: 'Golf', registration: 'ZG', vin: 'ISTI' }, { name: 'Polo', registration: 'ST', vin: ' isti ' }]
+      vehicles: [{ name: 'Golf', registration: 'ZG', vin: 'ISTI', powerKw: 70, engineCc: 1600, productionYear: 2011 }, { name: 'Polo', registration: 'ST', vin: ' isti ', powerKw: 70, engineCc: 1600, productionYear: 2011 }]
     })).status, 409);
     const simultaneousVins = await Promise.all(['One', 'Two'].map((firstName) => request('/clients', 'POST', {
-      firstName, lastName: 'Test', phone: '1', address: 'A', vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'IZMJENICNI' }]
+      firstName, lastName: 'Test', phone: '1', address: 'A', vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'IZMJENICNI', powerKw: 70, engineCc: 1600, productionYear: 2011 }]
     })));
     assert.deepEqual(simultaneousVins.map((result) => result.status).sort(), [201, 409]);
     const winner = simultaneousVins.find((result) => result.status === 201).body;
     assert.equal((await request(`/clients/${winner._id}`, 'PUT', {
       firstName: winner.firstName, lastName: 'Test', phone: '1', address: 'A',
-      vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'wvw12345678901234' }]
+      vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'wvw12345678901234', powerKw: 70, engineCc: 1600, productionYear: 2011 }]
     })).status, 409);
     assert.equal((await request('/search?q=WVW12345678901234')).body.clients[0]._id, client._id);
     assert.equal((await request('/search?q=ZG-123-AB')).body.clients[0]._id, client._id);
@@ -400,26 +404,31 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal((await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2',
       vehicles: [{ name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234' }]
-    })).status, 409);
+    })).status, 400);
     assert.equal((await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2',
       vehicles: [{ name: 'Golf', registration: 'ZG-123-AB' }]
     })).status, 400);
     const clientWithNewNote = await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2', note: 'Nova napomena',
-      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 70, engineCc: null, productionYear: 2011,
+      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 70, engineCc: 1600, productionYear: 2011,
         serviceTypes: ['Ulje i filteri', 'Kočnice nazad'], serviceDate: '2024-01-25' }]
     });
     assert.equal(clientWithNewNote.body.note, 'Nova napomena');
     assert.equal(clientWithNewNote.body.vehicles.length, 1);
     assert.equal(clientWithNewNote.body.vehicles[0].powerKw, 70);
-    assert.equal(clientWithNewNote.body.vehicles[0].engineCc, null);
+    assert.equal(clientWithNewNote.body.vehicles[0].engineCc, 1600);
     assert.equal(clientWithNewNote.body.vehicles[0].productionYear, 2011);
     assert.deepEqual(clientWithNewNote.body.vehicles[0].serviceTypes, ['Ulje i filteri', 'Kočnice nazad']);
     assert.equal(clientWithNewNote.body.vehicles[0].serviceDate, '2024-01-25');
+    assert.equal((await request(`/clients/${client._id}`, 'PUT', {
+      firstName: 'Ana', lastName: 'Novo', phone: '123', address: 'Ulica 2',
+      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 70, engineCc: 1600, productionYear: 2011,
+        serviceTypes: [], serviceDate: '2024-01-25' }]
+    })).status, 400);
     const clearedService = await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2',
-      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 70, engineCc: null, productionYear: 2011,
+      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 70, engineCc: 1600, productionYear: 2011,
         serviceTypes: [], serviceDate: '' }]
     });
     assert.equal(clearedService.status, 200);

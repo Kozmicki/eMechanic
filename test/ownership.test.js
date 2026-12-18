@@ -32,7 +32,7 @@ test('korisničke evidencije i zalihe ostaju odvojene', { skip: !process.env.TES
     const secondCookie = (await request('/auth/login', 'POST', { username: 'drugi', password: 'test-user-password' })).cookie;
     const clientData = {
       firstName: 'Klijent', lastName: 'Test', phone: '123', address: 'Adresa',
-      vehicles: [{ name: 'Auto', registration: 'ZG-TEST', vin: 'ISTI-VIN', serviceTypes: ['Ostali filteri'], serviceDate: '2024-01-03' }]
+      vehicles: [{ name: 'Auto', registration: 'ZG-TEST', vin: 'ISTI-VIN', powerKw: 70, engineCc: 1600, productionYear: 2011, serviceTypes: ['Ostali filteri'], serviceDate: '2024-01-03' }]
     };
     const articleData = { serialNumber: 'ISTI-SERIJSKI', name: 'Isti artikal', manufacturer: 'Test', model: 'A', quantity: 5, price: 2 };
     const clientA = await request('/clients', 'POST', clientData, firstCookie);

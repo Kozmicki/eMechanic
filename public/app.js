@@ -206,7 +206,7 @@ function addVehicle(vehicle = {}) {
   }
   const row = document.createElement('div');
   row.className = 'vehicle-row';
-  row.innerHTML = `<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><label>Snaga (kW) <small>(neobvezno)</small><input class="vehicle-power" type="number" min="0" step="any"></label><label>Obujam (cm³) <small>(neobvezno)</small><input class="vehicle-cc" type="number" min="0" step="1"></label><label>Godina proizvodnje <small>(neobvezno)</small><input class="vehicle-year" type="number" min="1" max="9999" step="1"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>
+  row.innerHTML = `<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><label>Snaga (kW) <span>*</span><input class="vehicle-power" type="number" min="0" step="any" required></label><label>Obujam (cm³) <span>*</span><input class="vehicle-cc" type="number" min="0" step="1" required></label><label>Godina proizvodnje <span>*</span><input class="vehicle-year" type="number" min="1" max="9999" step="1" required></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>
     <fieldset class="vehicle-services"><legend>Servisi i radovi</legend><div class="service-options">${vehicleServices.map((service) => `<label><input type="checkbox" class="vehicle-service" value="${escapeHtml(service)}">${escapeHtml(service)}</label>`).join('')}</div><label>Datum servisa <small>(neobvezno)</small><input class="vehicle-service-date" type="date"></label></fieldset>`;
   $('.vehicle-name', row).value = vehicle.name || '';
   $('.vehicle-registration', row).value = vehicle.registration || '';
@@ -215,7 +215,14 @@ function addVehicle(vehicle = {}) {
   $('.vehicle-cc', row).value = vehicle.engineCc ?? '';
   $('.vehicle-year', row).value = vehicle.productionYear ?? '';
   $$('.vehicle-service', row).forEach((checkbox) => { checkbox.checked = (vehicle.serviceTypes || []).includes(checkbox.value); });
-  $('.vehicle-service-date', row).value = vehicle.serviceDate || '';
+  const serviceDate = $('.vehicle-service-date', row);
+  serviceDate.value = vehicle.serviceTypes?.length ? vehicle.serviceDate || '' : '';
+  serviceDate.disabled = !vehicle.serviceTypes?.length;
+  row.addEventListener('change', (event) => {
+    if (!event.target.classList.contains('vehicle-service')) return;
+    serviceDate.disabled = !$('.vehicle-service:checked', row);
+    if (serviceDate.disabled) serviceDate.value = '';
+  });
   $('#client-vehicles').append(row);
 }
 
