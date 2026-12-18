@@ -53,15 +53,17 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
 
     const client = (await request('/clients', 'POST', {
       firstName: 'Ana', lastName: 'Anić', company: 'Servis d.o.o.', phone: '123', address: 'Ulica 1', note: 'Napomena klijenta',
-      vehicles: [{ name: 'Golf', registration: 'ZG-123-AB' }, { name: 'Astra', registration: 'ST-987-CD' }]
+      vehicles: [{ name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234' }, { name: 'Astra', registration: 'ST-987-CD' }]
     })).body;
     const article = (await request('/articles', 'POST', {
-      serialNumber: 'S.1', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, note: 'Napomena artikla'
+      serialNumber: 'S.1, S.1-B, S.1-C', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, note: 'Napomena artikla'
     })).body;
     assert.ok(client._id);
     assert.ok(article._id);
     assert.equal(client.note, 'Napomena klijenta');
     assert.equal(client.vehicles.length, 2);
+    assert.equal(client.vehicles[0].vin, 'WVW12345678901234');
+    assert.equal((await request('/search?q=WVW12345678901234')).body.clients[0]._id, client._id);
     assert.equal((await request('/search?q=ZG-123-AB')).body.clients[0]._id, client._id);
     assert.equal((await request('/search?q=Golf')).body.clients[0]._id, client._id);
     assert.equal((await request('/search?q=Ana%20Ani%C4%87')).body.clients[0]._id, client._id);
@@ -74,6 +76,48 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
       firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: 'Golf'
     })).status, 400);
     assert.equal(article.note, 'Napomena artikla');
+    assert.deepEqual(article.serialNumber, ['S.1', 'S.1-B', 'S.1-C']);
+    assert.equal((await request('/search?q=S.1-B')).body.articles[0]._id, article._id);
+    const sameSecondarySerial = await request('/articles', 'POST', {
+      serialNumber: 'NOVI, s.1-b', name: 'Sukob', manufacturer: 'Primjer', model: 'A', quantity: 1
+    });
+    assert.equal(sameSecondarySerial.status, 409);
+    const repeatedSerial = await request('/articles', 'POST', {
+      serialNumber: 'DUP, dup', name: 'Ponavljanje', manufacturer: 'Primjer', model: 'A', quantity: 1
+    });
+    assert.equal(repeatedSerial.status, 400);
+    const simultaneousSerials = await Promise.all(['X-1', 'X-2'].map((serialNumber, index) => request('/articles', 'POST', {
+      serialNumber: `${serialNumber}, ISTI-BROJ`, name: `Istodobni broj ${index}`, manufacturer: 'Primjer', model: 'A', quantity: 1
+    })));
+    assert.deepEqual(simultaneousSerials.map((result) => result.status).sort(), [201, 409]);
+    assert.equal((await request('/articles', 'POST', {
+      serialNumber: 'A,,B', name: 'Prazan broj', manufacturer: 'Primjer', model: 'A', quantity: 1
+    })).status, 400);
+    const noPrice = await request('/articles', 'POST', {
+      serialNumber: 'BEZ-CIJENE-1, BEZ-CIJENE-2', name: 'Bez cijene', manufacturer: 'Primjer', model: 'A', quantity: 2
+    });
+    assert.equal(noPrice.status, 201);
+    assert.equal(noPrice.body.price, null);
+    const zeroPrice = await request('/articles', 'POST', {
+      serialNumber: 'NULA-CIJENA', name: 'Cijena nula', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 0
+    });
+    assert.equal(zeroPrice.body.price, 0);
+    assert.equal((await request('/articles', 'POST', {
+      serialNumber: 'NEG-CIJENA', name: 'Negativna cijena', manufacturer: 'Primjer', model: 'A', quantity: 1, price: -1
+    })).status, 400);
+    const legacyArticle = await Article.collection.insertOne({
+      serialNumber: 'STARI-BROJ', name: 'Stari artikal', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 5, __v: 0
+    });
+    assert.deepEqual((await request('/articles')).body.find((item) => item._id === String(legacyArticle.insertedId)).serialNumber, ['STARI-BROJ']);
+    assert.equal((await request('/articles', 'POST', {
+      serialNumber: 'stari-broj', name: 'Sukob starog broja', manufacturer: 'Primjer', model: 'A', quantity: 1
+    })).status, 409);
+    const updatedLegacy = await request(`/articles/${legacyArticle.insertedId}`, 'PUT', {
+      serialNumber: 'STARI-BROJ, NOVI-BROJ', name: 'Stari artikal', manufacturer: 'Primjer', model: 'A', quantity: 1, price: null
+    });
+    assert.equal(updatedLegacy.status, 200);
+    assert.deepEqual(updatedLegacy.body.serialNumber, ['STARI-BROJ', 'NOVI-BROJ']);
+    assert.equal(updatedLegacy.body.price, null);
     const sameSerial = await request('/articles', 'POST', {
       serialNumber: ' s.1 ', name: 'Drugi', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
     });
@@ -132,10 +176,17 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     });
     assert.equal(created.status, 201);
     assert.equal(created.body.items[0].price, 12.5);
+    assert.equal(created.body.items[0].serialNumber, 'S.1, S.1-B, S.1-C');
     assert.equal(created.body.stockApplied, true);
     const search = (await request('/search?q=Filter')).body;
     assert.equal(search.articles.some((item) => item._id === article._id), true);
     assert.equal(search.records.some((item) => item._id === created.body._id), true);
+    assert.equal((await request('/search?q=S.1-B')).body.records.some((item) => item._id === created.body._id), true);
+    const noPriceRecord = await request('/records', 'POST', {
+      clientId: client._id, date: '2024-06-05', items: [{ articleId: noPrice.body._id, quantity: 1 }]
+    });
+    assert.equal(noPriceRecord.status, 201);
+    assert.equal(noPriceRecord.body.items[0].price, null);
     assert.equal((await request('/search?q=Sx1')).body.articles.length, 0);
     assert.equal((await request('/articles')).body.find((item) => item._id === article._id).quantity, 3);
     assert.equal((await request(`/articles/${article._id}`, 'PUT', {
@@ -228,9 +279,14 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(updatedClient.status, 200);
     assert.equal(updatedClient.body.note, 'Napomena klijenta');
     assert.equal(updatedClient.body.vehicles.length, 2);
+    assert.equal(updatedClient.body.vehicles[0].vin, 'WVW12345678901234');
+    assert.equal((await request(`/clients/${client._id}`, 'PUT', {
+      firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2',
+      vehicles: [{ name: 'Golf', registration: 'ZG-123-AB' }]
+    })).status, 409);
     const clientWithNewNote = await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2', note: 'Nova napomena',
-      vehicles: [{ name: 'Astra', registration: 'ST-987-CD' }]
+      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: '' }]
     });
     assert.equal(clientWithNewNote.body.note, 'Nova napomena');
     assert.equal(clientWithNewNote.body.vehicles.length, 1);

@@ -2,6 +2,8 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const state = { clients: [], articles: [], users: [], user: null, records: new Map(), editRecord: null };
 const money = (value) => new Intl.NumberFormat('hr-HR', { style: 'currency', currency: 'EUR' }).format(value);
+const priceText = (value) => value == null ? '—' : money(value);
+const serialText = (value) => Array.isArray(value) ? value.join(', ') : value;
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
@@ -54,7 +56,7 @@ function clientRows(clients) {
   return clients.map((client) => `<tr>
     <td><strong>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</strong>${client.note ? `<small class="article-note">${escapeHtml(client.note)}</small>` : ''}</td><td>${escapeHtml(client.company || '—')}</td>
     <td>${escapeHtml(client.phone)}</td><td>${escapeHtml(client.address)}</td>
-    <td>${(client.vehicles || []).map((vehicle) => `${escapeHtml(vehicle.name)} <small>${escapeHtml(vehicle.registration)}</small>`).join('<br>') || '—'}</td>
+    <td>${(client.vehicles || []).map((vehicle) => `${escapeHtml(vehicle.name)} <small>${escapeHtml(vehicle.registration)}${vehicle.vin ? ` · VIN: ${escapeHtml(vehicle.vin)}` : ''}</small>`).join('<br>') || '—'}</td>
     <td><div class="actions"><button class="action" data-edit-client="${client._id}">Uredi</button><button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
   </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema klijenata za prikaz.</td></tr>';
 }
@@ -62,15 +64,15 @@ function clientRows(clients) {
 function renderClients() {
   const query = $('#client-filter').value.trim().toLocaleLowerCase('hr');
   const clients = state.clients.filter((client) => [client.firstName, client.lastName, client.company, client.phone, client.address, client.note,
-    ...(client.vehicles || []).flatMap((vehicle) => [vehicle.name, vehicle.registration])].join(' ').toLocaleLowerCase('hr').includes(query));
+    ...(client.vehicles || []).flatMap((vehicle) => [vehicle.name, vehicle.registration, vehicle.vin])].join(' ').toLocaleLowerCase('hr').includes(query));
   $('#clients-list').innerHTML = clientRows(clients);
 }
 
 function articleRows(articles) {
   return articles.map((article) => `<tr class="${article.quantity === 0 ? 'out-of-stock' : ''}">
-    <td><strong>${escapeHtml(article.name)}</strong>${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(article.serialNumber)}</td>
+    <td><strong>${escapeHtml(article.name)}</strong>${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(serialText(article.serialNumber))}</td>
     <td>${escapeHtml(article.manufacturer)}<small>${escapeHtml(article.model)}</small></td>
-    <td>${article.quantity === 0 ? '<span class="stock-empty">0 · Nema na zalihi</span>' : article.quantity}</td><td>${money(article.price)}</td>
+    <td>${article.quantity === 0 ? '<span class="stock-empty">0 · Nema na zalihi</span>' : article.quantity}</td><td>${priceText(article.price)}</td>
     <td><div class="actions"><button class="action" data-edit-article="${article._id}">Uredi</button><button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
   </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema artikala za prikaz.</td></tr>';
 }
@@ -90,7 +92,7 @@ function updateSelects() {
   $$('.item-article').forEach((select) => {
     const value = select.value;
     select.innerHTML = '<option value="">Odaberite artikal</option>' + state.articles.map((article) =>
-      `<option value="${article._id}" ${article.quantity + previouslyUsed(article._id) === 0 ? 'disabled' : ''}>${escapeHtml(`${article.name} · ${article.manufacturer} ${article.model} · ${article.serialNumber} (${article.quantity + previouslyUsed(article._id)} dostupno)`)}</option>`).join('');
+      `<option value="${article._id}" ${article.quantity + previouslyUsed(article._id) === 0 ? 'disabled' : ''}>${escapeHtml(`${article.name} · ${article.manufacturer} ${article.model} · ${serialText(article.serialNumber)} (${article.quantity + previouslyUsed(article._id)} dostupno)`)}</option>`).join('');
     select.value = value;
   });
   updateItemLimits();
@@ -141,6 +143,8 @@ function openForm(kind, id) {
   if (kind === 'client') {
     $('#client-vehicles').replaceChildren();
     (entry?.vehicles || []).forEach(addVehicle);
+  } else if (entry) {
+    form.elements.serialNumber.value = serialText(entry.serialNumber);
   }
   $(`#${kind}-title`).textContent = kind === 'client' ? (entry ? 'Uredi klijenta' : 'Novi klijent') : (entry ? 'Uredi artikal' : 'Novi artikal');
   $(`#${kind}-dialog`).showModal();
@@ -152,13 +156,14 @@ async function saveForm(form, kind) {
   delete data.id;
   if (kind === 'article') {
     data.quantity = Number(data.quantity);
-    data.price = Number(data.price);
+    data.price = data.price === '' ? null : Number(data.price);
     if (id) data.__v = Number(data.__v);
     else delete data.__v;
   } else {
     data.vehicles = $$('.vehicle-row', form).map((row) => ({
       name: $('.vehicle-name', row).value,
-      registration: $('.vehicle-registration', row).value
+      registration: $('.vehicle-registration', row).value,
+      vin: $('.vehicle-vin', row).value
     }));
   }
   await api(`/${kind}s${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) });
@@ -177,9 +182,10 @@ function addVehicle(vehicle = {}) {
   }
   const row = document.createElement('div');
   row.className = 'vehicle-row';
-  row.innerHTML = '<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>';
+  row.innerHTML = '<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <small>(neobvezno)</small><input class="vehicle-vin" maxlength="100"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>';
   $('.vehicle-name', row).value = vehicle.name || '';
   $('.vehicle-registration', row).value = vehicle.registration || '';
+  $('.vehicle-vin', row).value = vehicle.vin || '';
   $('#client-vehicles').append(row);
 }
 
@@ -194,13 +200,14 @@ function addItem() {
 function showRecord(record) {
   state.records.set(record._id, record);
   $('#record-alert').hidden = true;
-  const total = record.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const missingPrice = record.items.some((item) => item.price == null);
+  const total = missingPrice ? '— (nedostaje cijena)' : money(record.items.reduce((sum, item) => sum + item.price * item.quantity, 0));
   const client = record.client;
   $('#record-detail').innerHTML = `<div class="document-head"><div><h2>eMechanic</h2><span>Evidencijski ispis</span></div><strong>${dateText(record.date)}</strong></div>
     <div class="document-meta"><div><strong>Klijent</strong><br>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}${client.company ? `<br>${escapeHtml(client.company)}` : ''}<br>${escapeHtml(client.address)}<br>${escapeHtml(client.phone)}</div><div><strong>Broj evidencije</strong><br>${escapeHtml(record._id)}<br><strong>Datum</strong><br>${dateText(record.date)}</div></div>
     <div class="table-wrap"><table class="document-table"><thead><tr><th>Artikal</th><th>Serijski broj</th><th>Količina</th><th>Cijena</th><th>Ukupno</th></tr></thead><tbody>${record.items.map((item) =>
-      `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.manufacturer)} · ${escapeHtml(item.model)}</small></td><td>${escapeHtml(item.serialNumber)}</td><td>${item.quantity}</td><td>${money(item.price)}</td><td>${money(item.quantity * item.price)}</td></tr>`).join('')}</tbody></table></div>
-    <div class="total">Ukupno: ${money(total)}</div>${record.note ? `<div class="document-note"><strong>Napomena:</strong><br>${escapeHtml(record.note)}</div>` : ''}
+      `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.manufacturer)} · ${escapeHtml(item.model)}</small></td><td>${escapeHtml(item.serialNumber)}</td><td>${item.quantity}</td><td>${priceText(item.price)}</td><td>${item.price == null ? '—' : money(item.quantity * item.price)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="total">Ukupno: ${total}</div>${record.note ? `<div class="document-note"><strong>Napomena:</strong><br>${escapeHtml(record.note)}</div>` : ''}
     <p class="document-disclaimer">Ovaj dokument služi za evidenciju i nije fiskalni račun.</p>`;
   $('#record-admin-actions').innerHTML = state.user?.role === 'admin'
     ? `<button type="button" class="button secondary" data-edit-record="${record._id}">Uredi</button> <button type="button" class="button secondary" data-delete-record="${record._id}">Obriši</button>` : '';
@@ -216,7 +223,7 @@ function renderResults(target, records) {
 function renderGlobalResults(result) {
   const target = $('#search-results');
   target.innerHTML = `<p class="results-title">Klijenti: ${result.clients.length}</p><div class="table-wrap"><table><thead><tr><th>Ime i prezime</th><th>Tvrtka</th><th>Telefon</th><th>Adresa</th><th>Vozila</th><th></th></tr></thead><tbody>${clientRows(result.clients)}</tbody></table></div>
-    <p class="results-title">Artikli: ${result.articles.length}</p><div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski broj</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody>${articleRows(result.articles)}</tbody></table></div><div id="search-record-results"></div>`;
+    <p class="results-title">Artikli: ${result.articles.length}</p><div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski brojevi</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody>${articleRows(result.articles)}</tbody></table></div><div id="search-record-results"></div>`;
   renderResults($('#search-record-results'), result.records);
 }
 

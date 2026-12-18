@@ -1,12 +1,16 @@
 const mongoose = require('mongoose');
+const { validSerialNumbers } = require('../utils/serialNumbers');
 
 const articleSchema = new mongoose.Schema({
-  serialNumber: { type: String, required: true, trim: true, maxlength: 100 },
+  serialNumber: {
+    type: [{ type: String, required: true, trim: true, maxlength: 100 }],
+    required: true, default: undefined, validate: validSerialNumbers
+  },
   name: { type: String, required: true, trim: true, maxlength: 200 },
   manufacturer: { type: String, required: true, trim: true, maxlength: 200 },
   model: { type: String, required: true, trim: true, maxlength: 200 },
   quantity: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
-  price: { type: Number, required: true, min: 0, validate: Number.isFinite },
+  price: { type: Number, min: 0, default: null, validate: (value) => value === null || Number.isFinite(value) },
   note: { type: String, trim: true, maxlength: 2000, default: '' }
 }, { timestamps: true });
 

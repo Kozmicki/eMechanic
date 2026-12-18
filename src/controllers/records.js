@@ -4,6 +4,7 @@ const Article = require('../models/Article');
 const Record = require('../models/Record');
 const { isDate, httpError } = require('../utils/validation');
 const { searchTerm, recordFilter } = require('../utils/search');
+const { serialNumbersOf } = require('../utils/serialNumbers');
 
 exports.list = async (req, res) => {
   const { from, to } = req.query;
@@ -127,7 +128,7 @@ async function saveRecord(data, oldRecord, session) {
     const previous = oldRecord?.items.find((entry) => String(entry.articleId) === item.articleId);
     const source = previous || articleMap.get(item.articleId);
     return {
-      articleId: item.articleId, serialNumber: source.serialNumber, name: source.name,
+      articleId: item.articleId, serialNumber: serialNumbersOf(source.serialNumber).join(', '), name: source.name,
       manufacturer: source.manufacturer, model: source.model, quantity: item.quantity, price: source.price
     };
   });

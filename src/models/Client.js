@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 
 const vehicleSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 150 },
-  registration: { type: String, required: true, trim: true, maxlength: 40 }
+  registration: { type: String, required: true, trim: true, maxlength: 40 },
+  vin: { type: String, trim: true, maxlength: 100, default: '' }
 }, { _id: false });
 
 const clientSchema = new mongoose.Schema({

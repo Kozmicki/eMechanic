@@ -34,10 +34,11 @@ Prvi administrator stvara se samo ako u bazi nema korisnika; kasnije izmjene `AD
 ## Korištenje
 
 - U odjeljcima **Klijenti** i **Artikli** dodajte, uredite ili obrišite podatke.
-- Klijentu možete dodati više vozila s nazivom i registracijom, urediti ih ili ukloniti.
-- Svaki artikal mora imati jedinstven serijski broj i naziv, neovisno o velikim i malim slovima; proizvođač i model smiju se ponavljati. I kod klijenata i kod artikala možete upisati neobveznu napomenu.
+- Klijentu možete dodati više vozila s nazivom, registracijom i neobveznim VIN brojem, urediti ih ili ukloniti.
+- Artikal može imati više serijskih brojeva odvojenih zarezom. Svaki broj mora biti jedinstven među artiklima i unutar istog artikla, kao i naziv artikla, neovisno o velikim i malim slovima; proizvođač i model smiju se ponavljati. I kod klijenata i kod artikala možete upisati neobveznu napomenu.
+- Cijena artikla nije obvezna. Ako na ispisu nedostaje cijena neke stavke, ukupni iznos ne prikazuje se kao izračunat. Unesena cijena 0 razlikuje se od neunesene cijene.
 - Pod **Novi ispis** odaberite klijenta, datum i jednu ili više stavki; ispis možete pregledati, ispisati ili spremiti kao PDF putem preglednika.
-- **Pretraga** odvojeno prikazuje pronađene klijente, artikle i ispise. Klijente možete pronaći i prema vozilu ili registraciji. **Ispisi po datumu** uključuju oba odabrana datuma.
+- **Pretraga** odvojeno prikazuje pronađene klijente, artikle i ispise. Klijente možete pronaći i prema vozilu, registraciji ili VIN broju. **Ispisi po datumu** uključuju oba odabrana datuma.
 - Ispis čuva kopiju podataka klijenta, artikala i cijena u trenutku izrade, pa naknadne izmjene i brisanja ne mijenjaju prethodne ispise.
 - Ukupna količina pojedinog artikla na ispisu ne može premašiti trenutno navedenu količinu, uključujući više stavki istog artikla. Spremanje ispisa automatski smanjuje dostupnu količinu; artikli s količinom 0 ostaju u popisu, ali ne mogu se odabrati. Kod artikla možete dodati i neobveznu napomenu.
 - Količine se smanjuju za nove ispise. Ispisi izrađeni prije uvođenja ove funkcije nisu naknadno uračunati; po potrebi ručno uskladite postojeće stanje.

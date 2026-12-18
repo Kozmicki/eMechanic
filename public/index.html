@@ -39,7 +39,7 @@
           <div class="page-heading"><div><p class="eyebrow">INVENTAR</p><h1>Artikli</h1><p>Pregledajte i ažurirajte podatke o svojim artiklima.</p></div><button id="new-article" class="button primary">＋ Novi artikal</button></div>
           <div class="card">
             <div class="card-heading"><div><h2>Popis artikala</h2><p>Dostupne i trenutačno nedostupne stavke.</p></div><input id="article-filter" class="filter" type="search" placeholder="Pretraži artikle..." aria-label="Pretraži artikle"></div>
-            <div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski broj</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody id="articles-list"></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski brojevi</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody id="articles-list"></tbody></table></div>
           </div>
         </section>
         <section id="novi-ispis" class="page" hidden>
@@ -59,7 +59,7 @@
         </section>
         <section id="pretraga" class="page" hidden>
           <div class="page-heading"><div><p class="eyebrow">EVIDENCIJA</p><h1>Pretraga</h1><p>Pretražite klijente, vozila, artikle i ispise na jednom mjestu.</p></div></div>
-          <div class="card"><form id="search-form" class="search-bar"><label>Pojam za pretragu<input name="q" type="search" maxlength="200" placeholder="Klijent, vozilo, registracija ili artikal"></label><button class="button primary">Pretraži</button></form><div id="search-results"></div></div>
+          <div class="card"><form id="search-form" class="search-bar"><label>Pojam za pretragu<input name="q" type="search" maxlength="200" placeholder="Klijent, vozilo, registracija, VIN ili artikal"></label><button class="button primary">Pretraži</button></form><div id="search-results"></div></div>
         </section>
         <section id="razdoblje" class="page" hidden>
           <div class="page-heading"><div><p class="eyebrow">ARHIVA</p><h1>Ispisi po datumu</h1><p>Pregledajte sve ispise u odabranom vremenskom razdoblju.</p></div></div>
@@ -93,7 +93,7 @@
       <p class="form-error" role="alert" hidden></p>
       <input type="hidden" name="id">
       <input type="hidden" name="__v">
-      <div class="form-grid"><label>Naziv <span>*</span><input name="name" required maxlength="200"></label><label>Serijski broj <span>*</span><input name="serialNumber" required maxlength="100"></label><label>Proizvođač <span>*</span><input name="manufacturer" required maxlength="200"></label><label>Model <span>*</span><input name="model" required maxlength="200"></label><label>Količina <span>*</span><input name="quantity" type="number" min="0" step="1" required></label><label>Cijena (€) <span>*</span><input name="price" type="number" min="0" step="0.01" required></label></div>
+      <div class="form-grid"><label>Naziv <span>*</span><input name="name" required maxlength="200"></label><label>Serijski brojevi <span>*</span><input name="serialNumber" required maxlength="10099" placeholder="Odvojite brojeve zarezom"></label><label>Proizvođač <span>*</span><input name="manufacturer" required maxlength="200"></label><label>Model <span>*</span><input name="model" required maxlength="200"></label><label>Količina <span>*</span><input name="quantity" type="number" min="0" step="1" required></label><label>Cijena (€) <small>(neobvezno)</small><input name="price" type="number" min="0" step="0.01"></label></div>
       <label>Napomena <small>(neobvezno)</small><textarea name="note" rows="3" maxlength="2000" placeholder="Napomena o artiklu"></textarea></label>
       <div class="form-actions"><button type="button" class="button secondary" data-close="article-dialog">Odustani</button><button class="button primary">Spremi artikal</button></div>
     </form>

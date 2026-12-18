@@ -4,7 +4,8 @@ const { httpError } = require('../utils/validation');
 const fields = ['firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles'];
 const dataFrom = (body) => {
   if (body.vehicles !== undefined && (!Array.isArray(body.vehicles) || body.vehicles.length > 100 ||
-      body.vehicles.some((vehicle) => !vehicle || typeof vehicle.name !== 'string' || typeof vehicle.registration !== 'string'))) {
+      body.vehicles.some((vehicle) => !vehicle || typeof vehicle.name !== 'string' || typeof vehicle.registration !== 'string' ||
+        (vehicle.vin !== undefined && typeof vehicle.vin !== 'string')))) {
     throw httpError(400, 'Unesite najviše 100 vozila s nazivom i registracijom.');
   }
   return Object.fromEntries(fields.map((field) => [field, body[field]]));
@@ -25,6 +26,9 @@ exports.update = async (req, res) => {
   const data = dataFrom(req.body || {});
   if (!Object.hasOwn(req.body || {}, 'note')) delete data.note;
   if (!Object.hasOwn(req.body || {}, 'vehicles')) delete data.vehicles;
+  if (data.vehicles?.some((vehicle) => vehicle.vin === undefined) && client.vehicles.some((vehicle) => vehicle.vin)) {
+    throw httpError(409, 'Ponovno učitajte stranicu prije spremanja vozila s VIN brojem.');
+  }
   client.set(data);
   await client.save();
   res.json(client);
