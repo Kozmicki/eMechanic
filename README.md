@@ -48,6 +48,10 @@ Ako u postojećoj bazi već postoje artikli s jednakim nazivom ili serijskim bro
 
 Pristup evidenciji zahtijeva prijavu. Projekt je namijenjen lokalnom korištenju ili zaštićenoj privatnoj mreži; nemojte ga izlagati internetu bez HTTPS-a i dodatne sigurnosne konfiguracije. Za HTTPS preko pouzdanog obrnutog proxyja postavite `COOKIE_SECURE=true` i `TRUST_PROXY=true` te spriječite izravan pristup Node.js poslužitelju.
 
+## Render
+
+U postavkama web servisa na Renderu, pod **Environment**, postavite `HOST=0.0.0.0`. Lokalni `HOST=127.0.0.1` ne dopušta Renderovu proxyju pristup aplikaciji. `PORT` prepustite Renderu ili koristite port postavljen u njegovim varijablama; aplikacija čita `PORT` iz okruženja. Za Renderov HTTPS proxy postavite `COOKIE_SECURE=true` i `TRUST_PROXY=true`. Spremite promjene i ponovno pokrenite servis.
+
 ## Testiranje
 
 `npm test` pokreće provjere. Za integracijske testove s MongoDB-om postavite `TEST_MONGODB_URI`, primjerice:
