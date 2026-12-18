@@ -6,6 +6,10 @@ const articleSchema = new mongoose.Schema({
     type: [{ type: String, required: true, trim: true, maxlength: 100 }],
     required: true, default: undefined, validate: validSerialNumbers
   },
+  oeNumbers: {
+    type: [{ type: String, required: true, trim: true, maxlength: 100 }],
+    default: [], validate: (numbers) => Array.isArray(numbers) && (numbers.length === 0 || validSerialNumbers(numbers))
+  },
   name: { type: String, required: true, trim: true, maxlength: 200 },
   manufacturer: { type: String, required: true, trim: true, maxlength: 200 },
   model: { type: String, required: true, trim: true, maxlength: 200 },

@@ -50,7 +50,9 @@ Ako u postojećoj bazi već postoje artikli s jednakim nazivom ili serijskim bro
 
 ### OE brojevi i zamjenski dijelovi
 
-Za vanjski katalog zamjenskih dijelova potreban je pristup davatelju podataka, primjerice [TecDoc Web Serviceu](https://www.tecalliance.net/products/cards/tecdoc-web-service), koji podržava pretragu po OE broju. Aplikacija trenutačno nije povezana s vanjskim katalogom. Nakon ugovaranja pristupa mogu se dodati OE brojevi kao tekstualni popis kod artikla te poslužiteljski upit prema odabranom API-ju; podatke o pristupu treba čuvati u varijablama okruženja. Kompatibilnost s vozilom treba provjeriti prema podacima davatelja, a ne pretpostaviti samo iz naziva dijela.
+Kod artikla možete neobvezno unijeti do 100 OE brojeva odvojenih zarezom. Isti OE broj može se navesti kod više artikala. U popisu artikala ili općoj pretrazi upišite OE broj da biste pronašli odgovarajuće unesene artikle.
+
+Aplikacija ne dohvaća podatke iz TecDoca ni drugog vanjskog kataloga. Podudaranje OE brojeva služi kao pomoć pri pronalasku mogućih zamjena; kompatibilnost s konkretnim vozilom potrebno je zasebno provjeriti.
 
 Pristup evidenciji zahtijeva prijavu. Projekt je namijenjen lokalnom korištenju ili zaštićenoj privatnoj mreži; nemojte ga izlagati internetu bez HTTPS-a i dodatne sigurnosne konfiguracije. Za HTTPS preko pouzdanog obrnutog proxyja postavite `COOKIE_SECURE=true` i `TRUST_PROXY=true` te spriječite izravan pristup Node.js poslužitelju.
 

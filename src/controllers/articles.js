@@ -1,11 +1,12 @@
 const Article = require('../models/Article');
 const { httpError } = require('../utils/validation');
-const { parseSerialNumbers, serializeArticle } = require('../utils/serialNumbers');
+const { parseSerialNumbers, parseOeNumbers, serializeArticle } = require('../utils/serialNumbers');
 
 const fields = ['serialNumber', 'name', 'manufacturer', 'model', 'quantity', 'price', 'note'];
 const dataFrom = (body) => ({
   ...Object.fromEntries(fields.map((field) => [field, body[field]])),
-  serialNumber: parseSerialNumbers(body.serialNumber)
+  serialNumber: parseSerialNumbers(body.serialNumber),
+  ...(body.oeNumbers !== undefined ? { oeNumbers: parseOeNumbers(body.oeNumbers) } : {})
 });
 
 exports.list = async (req, res) => {

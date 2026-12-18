@@ -70,16 +70,16 @@ function renderClients() {
 
 function articleRows(articles) {
   return articles.map((article) => `<tr class="${article.quantity === 0 ? 'out-of-stock' : ''}">
-    <td><strong>${escapeHtml(article.name)}</strong>${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(serialText(article.serialNumber))}</td>
+    <td><strong>${escapeHtml(article.name)}</strong>${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(serialText(article.serialNumber))}</td><td>${escapeHtml(serialText(article.oeNumbers || []) || '—')}</td>
     <td>${escapeHtml(article.manufacturer)}<small>${escapeHtml(article.model)}</small></td>
     <td>${article.quantity === 0 ? '<span class="stock-empty">0 · Nema na zalihi</span>' : article.quantity}</td><td>${priceText(article.price)}</td>
     <td><div class="actions"><button class="action" data-edit-article="${article._id}">Uredi</button><button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
-  </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema artikala za prikaz.</td></tr>';
+  </tr>`).join('') || '<tr><td class="empty" colspan="7">Nema artikala za prikaz.</td></tr>';
 }
 
 function renderArticles() {
   const query = $('#article-filter').value.trim().toLocaleLowerCase('hr');
-  const articles = state.articles.filter((article) => [article.name, article.serialNumber, article.manufacturer, article.model, article.note].join(' ').toLocaleLowerCase('hr').includes(query));
+  const articles = state.articles.filter((article) => [article.name, article.serialNumber, article.oeNumbers, article.manufacturer, article.model, article.note].join(' ').toLocaleLowerCase('hr').includes(query));
   $('#articles-list').innerHTML = articleRows(articles);
 }
 
@@ -145,6 +145,7 @@ function openForm(kind, id) {
     (entry?.vehicles || []).forEach(addVehicle);
   } else if (entry) {
     form.elements.serialNumber.value = serialText(entry.serialNumber);
+    form.elements.oeNumbers.value = serialText(entry.oeNumbers || []);
   }
   $(`#${kind}-title`).textContent = kind === 'client' ? (entry ? 'Uredi klijenta' : 'Novi klijent') : (entry ? 'Uredi artikal' : 'Novi artikal');
   $(`#${kind}-dialog`).showModal();
@@ -223,7 +224,7 @@ function renderResults(target, records) {
 function renderGlobalResults(result) {
   const target = $('#search-results');
   target.innerHTML = `<p class="results-title">Klijenti: ${result.clients.length}</p><div class="table-wrap"><table><thead><tr><th>Ime i prezime</th><th>Tvrtka</th><th>Telefon</th><th>Adresa</th><th>Vozila</th><th></th></tr></thead><tbody>${clientRows(result.clients)}</tbody></table></div>
-    <p class="results-title">Artikli: ${result.articles.length}</p><div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski brojevi</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody>${articleRows(result.articles)}</tbody></table></div><div id="search-record-results"></div>`;
+    <p class="results-title">Artikli: ${result.articles.length}</p><div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski brojevi</th><th>OE brojevi</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody>${articleRows(result.articles)}</tbody></table></div><div id="search-record-results"></div>`;
   renderResults($('#search-record-results'), result.records);
 }
 

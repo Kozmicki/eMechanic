@@ -9,7 +9,7 @@ exports.list = async (req, res) => {
   const clientsFilter = textFilters(q, [
     'firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles.name', 'vehicles.registration', 'vehicles.vin'
   ], 'firstName', 'lastName');
-  const articlesFilter = textFilters(q, ['name', 'serialNumber', 'manufacturer', 'model', 'note']);
+  const articlesFilter = textFilters(q, ['name', 'serialNumber', 'oeNumbers', 'manufacturer', 'model', 'note']);
   const [clients, articles, records] = await Promise.all([
     Client.find(clientsFilter).sort({ lastName: 1, firstName: 1 }).lean(),
     Article.find(articlesFilter).sort({ name: 1, model: 1 }).lean(),

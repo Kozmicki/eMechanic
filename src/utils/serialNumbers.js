@@ -8,16 +8,25 @@ function validSerialNumbers(numbers) {
       !number.includes(',') && numbers.findIndex((other) => collator.compare(number, other) === 0) === index);
 }
 
-function parseSerialNumbers(value) {
+function parseNumbers(value, label) {
   const numbers = typeof value === 'string' ? value.split(',') : value;
   if (!Array.isArray(numbers) || numbers.some((number) => typeof number !== 'string')) {
-    throw httpError(400, 'Unesite serijske brojeve odvojene zarezom.');
+    throw httpError(400, `Polje za ${label} mora sadržavati brojeve odvojene zarezom.`);
   }
   const trimmed = numbers.map((number) => number.trim());
   if (!validSerialNumbers(trimmed)) {
-    throw httpError(400, 'Unesite 1 do 100 različitih serijskih brojeva, svaki do 100 znakova, bez praznih vrijednosti.');
+    throw httpError(400, `Unesite 1 do 100 različitih ${label}, svaki do 100 znakova, bez praznih vrijednosti.`);
   }
   return trimmed;
+}
+
+function parseSerialNumbers(value) {
+  return parseNumbers(value, 'serijskih brojeva');
+}
+
+function parseOeNumbers(value) {
+  if ((typeof value === 'string' && !value.trim()) || (Array.isArray(value) && value.length === 0)) return [];
+  return parseNumbers(value, 'OE brojeva');
 }
 
 function serialNumbersOf(value) {
@@ -28,4 +37,4 @@ function serializeArticle(article) {
   return { ...article, serialNumber: serialNumbersOf(article.serialNumber) };
 }
 
-module.exports = { validSerialNumbers, parseSerialNumbers, serialNumbersOf, serializeArticle };
+module.exports = { validSerialNumbers, parseSerialNumbers, parseOeNumbers, serialNumbersOf, serializeArticle };

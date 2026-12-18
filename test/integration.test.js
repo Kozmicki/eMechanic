@@ -56,7 +56,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
       vehicles: [{ name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234' }, { name: 'Astra', registration: 'ST-987-CD' }]
     })).body;
     const article = (await request('/articles', 'POST', {
-      serialNumber: 'S.1, S.1-B, S.1-C', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, note: 'Napomena artikla'
+      serialNumber: 'S.1, S.1-B, S.1-C', oeNumbers: ' OE-123, OE-456 ', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, note: 'Napomena artikla'
     })).body;
     assert.ok(client._id);
     assert.ok(article._id);
@@ -77,6 +77,8 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     })).status, 400);
     assert.equal(article.note, 'Napomena artikla');
     assert.deepEqual(article.serialNumber, ['S.1', 'S.1-B', 'S.1-C']);
+    assert.deepEqual(article.oeNumbers, ['OE-123', 'OE-456']);
+    assert.equal((await request('/search?q=OE-456')).body.articles[0]._id, article._id);
     assert.equal((await request('/search?q=S.1-B')).body.articles[0]._id, article._id);
     const sameSecondarySerial = await request('/articles', 'POST', {
       serialNumber: 'NOVI, s.1-b', name: 'Sukob', manufacturer: 'Primjer', model: 'A', quantity: 1
@@ -93,11 +95,17 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal((await request('/articles', 'POST', {
       serialNumber: 'A,,B', name: 'Prazan broj', manufacturer: 'Primjer', model: 'A', quantity: 1
     })).status, 400);
+    for (const oeNumbers of ['OE-1,,OE-2', 'OE-1, oe-1', ['OE-1', 42], null]) {
+      assert.equal((await request('/articles', 'POST', {
+        serialNumber: 'NEVALJANI-OE', oeNumbers, name: 'Nevaljani OE', manufacturer: 'Primjer', model: 'A', quantity: 1
+      })).status, 400);
+    }
     const noPrice = await request('/articles', 'POST', {
       serialNumber: 'BEZ-CIJENE-1, BEZ-CIJENE-2', name: 'Bez cijene', manufacturer: 'Primjer', model: 'A', quantity: 2
     });
     assert.equal(noPrice.status, 201);
     assert.equal(noPrice.body.price, null);
+    assert.deepEqual(noPrice.body.oeNumbers, []);
     const zeroPrice = await request('/articles', 'POST', {
       serialNumber: 'NULA-CIJENA', name: 'Cijena nula', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 0
     });
@@ -129,9 +137,20 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(sameName.status, 409);
     assert.match(sameName.body.message, /nazivom/);
     const allowed = await request('/articles', 'POST', {
-      serialNumber: 'S.2', name: 'Drugi', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
+      serialNumber: 'S.2', oeNumbers: 'OE-456, OE-789', name: 'Drugi', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
     });
     assert.equal(allowed.status, 201);
+    assert.deepEqual((await request('/search?q=OE-456')).body.articles.map((item) => item._id).sort(), [article._id, allowed.body._id].sort());
+    const oldClientUpdate = await request(`/articles/${allowed.body._id}`, 'PUT', {
+      serialNumber: 'S.2', name: 'Drugi', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
+    });
+    assert.equal(oldClientUpdate.status, 200);
+    assert.deepEqual(oldClientUpdate.body.oeNumbers, ['OE-456', 'OE-789']);
+    const clearOe = await request(`/articles/${allowed.body._id}`, 'PUT', {
+      serialNumber: 'S.2', oeNumbers: '', name: 'Drugi', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
+    });
+    assert.equal(clearOe.status, 200);
+    assert.deepEqual(clearOe.body.oeNumbers, []);
     const updateDuplicate = await request(`/articles/${allowed.body._id}`, 'PUT', {
       serialNumber: 'S.2', name: 'filter', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
     });
