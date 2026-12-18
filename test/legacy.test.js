@@ -72,6 +72,23 @@ test('postojeći jedinstveni indeks štiti stare i nove serijske brojeve', { ski
       firstName: 'Stariji', lastName: 'Klijent', phone: '2', address: 'A',
       vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'OLD-WITHOUT-DETAILS' }]
     })).status, 400);
+    const oldService = await clients.insertOne({
+      owner: admin._id, firstName: 'Stari', lastName: 'Servis', phone: '1', address: 'A',
+      vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'OLD-SERVICE', powerKw: 70, engineCc: 1600, productionYear: 2011,
+        serviceTypes: ['Veliki servis'], serviceDate: '2022-05-01' }]
+    });
+    const untouchedService = await request(`/clients/${oldService.insertedId}`, 'PUT', {
+      firstName: 'Stari', lastName: 'Servis', phone: '2', address: 'A'
+    });
+    assert.equal(untouchedService.status, 200);
+    assert.equal(untouchedService.body.vehicles[0].serviceDate, '2022-05-01');
+    const migratedService = await request(`/clients/${oldService.insertedId}`, 'PUT', {
+      firstName: 'Stari', lastName: 'Servis', phone: '2', address: 'A',
+      vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'OLD-SERVICE', powerKw: 70, engineCc: 1600, productionYear: 2011,
+        serviceTypes: ['Veliki servis'], serviceDate: '', majorService: { kilometers: 120000, date: '2022-05-01' }, minorService: null }]
+    });
+    assert.equal(migratedService.status, 200);
+    assert.deepEqual(migratedService.body.vehicles[0].majorService, { kilometers: 120000, date: '2022-05-01' });
     const missingVin = await request(`/clients/${oldClient.insertedId}`, 'PUT', {
       firstName: 'Stari', lastName: 'Klijent', phone: '1', address: 'A',
       vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'VIN-STARI' }, { name: 'Bez VIN', registration: 'ST', vin: '' }]

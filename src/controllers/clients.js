@@ -2,7 +2,7 @@ const Client = require('../models/Client');
 const { httpError, isDate } = require('../utils/validation');
 const { normalizeVin } = require('../utils/clientVins');
 const { ownerScope, creationOwner } = require('../utils/ownership');
-const { vehicleServices } = require('../utils/vehicleServices');
+const { vehicleServices, detailedServices } = require('../utils/vehicleServices');
 
 const fields = ['firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles'];
 const dataFrom = (body) => {
@@ -27,11 +27,23 @@ const dataFrom = (body) => {
       if (vehicle.serviceDate !== undefined && vehicle.serviceDate !== '' && !isDate(vehicle.serviceDate)) {
         throw httpError(400, 'Datum servisa nije valjan.');
       }
-      if (vehicle.serviceTypes?.length && !vehicle.serviceDate) {
-        throw httpError(400, 'Unesite datum servisa za odabrane servise i radove.');
+      const otherServices = vehicle.serviceTypes?.some((type) => !Object.values(detailedServices).includes(type));
+      if (otherServices && !vehicle.serviceDate) {
+        throw httpError(400, 'Unesite datum za ostale odabrane servise i radove.');
       }
-      if (vehicle.serviceDate && !vehicle.serviceTypes?.length) {
-        throw httpError(400, 'Za datum servisa odaberite barem jedan servis ili rad.');
+      if (vehicle.serviceDate && !otherServices) {
+        throw httpError(400, 'Za zajednički datum odaberite barem jedan drugi servis ili rad.');
+      }
+      for (const [field, type] of Object.entries(detailedServices)) {
+        const detail = vehicle[field];
+        if (vehicle.serviceTypes?.includes(type)) {
+          if (!detail || typeof detail !== 'object' || Array.isArray(detail) ||
+              !Number.isSafeInteger(detail.kilometers) || detail.kilometers < 0 || !isDate(detail.date)) {
+            throw httpError(400, `Za ${type.toLocaleLowerCase('hr')} unesite valjane kilometre i datum.`);
+          }
+        } else if (detail != null) {
+          throw httpError(400, `Za unesene podatke označite ${type.toLocaleLowerCase('hr')}.`);
+        }
       }
     }
     const vins = body.vehicles.map((vehicle) => normalizeVin(vehicle.vin));
@@ -59,6 +71,10 @@ exports.update = async (req, res) => {
   if (!Object.hasOwn(req.body || {}, 'vehicles')) delete data.vehicles;
   if (data.vehicles?.some((vehicle) => !Object.hasOwn(vehicle, 'serviceTypes') || !Object.hasOwn(vehicle, 'serviceDate')) &&
       client.vehicles.some((vehicle) => vehicle.serviceTypes?.length || vehicle.serviceDate)) {
+    throw httpError(409, 'Ponovno učitajte stranicu prije spremanja podataka o servisima.');
+  }
+  if (data.vehicles?.some((vehicle) => Object.keys(detailedServices).some((field) => !Object.hasOwn(vehicle, field))) &&
+      client.vehicles.some((vehicle) => Object.keys(detailedServices).some((field) => vehicle[field] != null))) {
     throw httpError(409, 'Ponovno učitajte stranicu prije spremanja podataka o servisima.');
   }
   client.set(data);
