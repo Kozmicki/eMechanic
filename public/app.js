@@ -58,7 +58,11 @@ function clientRows(clients) {
   return clients.map((client) => `<tr>
     <td><strong>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</strong>${ownerText(client.owner) ? `<small>${escapeHtml(ownerText(client.owner))}</small>` : ''}${client.note ? `<small class="article-note">${escapeHtml(client.note)}</small>` : ''}</td><td>${escapeHtml(client.company || '—')}</td>
     <td>${escapeHtml(client.phone)}</td><td>${escapeHtml(client.address)}</td>
-    <td>${(client.vehicles || []).map((vehicle) => `${escapeHtml(vehicle.name)} <small>${escapeHtml(vehicle.registration)}${vehicle.vin ? ` · VIN: ${escapeHtml(vehicle.vin)}` : ''}</small>`).join('<br>') || '—'}</td>
+    <td>${(client.vehicles || []).map((vehicle) => `${escapeHtml(vehicle.name)} <small>${escapeHtml([
+      vehicle.registration, vehicle.vin ? `VIN: ${vehicle.vin}` : null,
+      vehicle.powerKw != null ? `${vehicle.powerKw} kW` : null, vehicle.engineCc != null ? `${vehicle.engineCc} cm³` : null,
+      vehicle.productionYear != null ? `Godina: ${vehicle.productionYear}` : null
+    ].filter((value) => value != null).join(' · '))}</small>`).join('<br>') || '—'}</td>
     <td><div class="actions"><button class="action" data-edit-client="${client._id}">Uredi</button><button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
   </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema klijenata za prikaz.</td></tr>';
 }
@@ -66,7 +70,7 @@ function clientRows(clients) {
 function renderClients() {
   const query = $('#client-filter').value.trim().toLocaleLowerCase('hr');
   const clients = state.clients.filter((client) => [client.firstName, client.lastName, client.company, client.phone, client.address, client.note,
-    ...(client.vehicles || []).flatMap((vehicle) => [vehicle.name, vehicle.registration, vehicle.vin])].join(' ').toLocaleLowerCase('hr').includes(query));
+    ...(client.vehicles || []).flatMap((vehicle) => [vehicle.name, vehicle.registration, vehicle.vin, vehicle.powerKw, vehicle.engineCc, vehicle.productionYear])].join(' ').toLocaleLowerCase('hr').includes(query));
   $('#clients-list').innerHTML = clientRows(clients);
 }
 
@@ -176,7 +180,10 @@ async function saveForm(form, kind) {
     data.vehicles = $$('.vehicle-row', form).map((row) => ({
       name: $('.vehicle-name', row).value,
       registration: $('.vehicle-registration', row).value,
-      vin: $('.vehicle-vin', row).value
+      vin: $('.vehicle-vin', row).value,
+      powerKw: $('.vehicle-power', row).value === '' ? null : Number($('.vehicle-power', row).value),
+      engineCc: $('.vehicle-cc', row).value === '' ? null : Number($('.vehicle-cc', row).value),
+      productionYear: $('.vehicle-year', row).value === '' ? null : Number($('.vehicle-year', row).value)
     }));
   }
   await api(`/${kind}s${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) });
@@ -195,10 +202,13 @@ function addVehicle(vehicle = {}) {
   }
   const row = document.createElement('div');
   row.className = 'vehicle-row';
-  row.innerHTML = '<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>';
+  row.innerHTML = '<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><label>Snaga (kW) <small>(neobvezno)</small><input class="vehicle-power" type="number" min="0" step="any"></label><label>Obujam (cm³) <small>(neobvezno)</small><input class="vehicle-cc" type="number" min="0" step="1"></label><label>Godina proizvodnje <small>(neobvezno)</small><input class="vehicle-year" type="number" min="1" max="9999" step="1"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>';
   $('.vehicle-name', row).value = vehicle.name || '';
   $('.vehicle-registration', row).value = vehicle.registration || '';
   $('.vehicle-vin', row).value = vehicle.vin || '';
+  $('.vehicle-power', row).value = vehicle.powerKw ?? '';
+  $('.vehicle-cc', row).value = vehicle.engineCc ?? '';
+  $('.vehicle-year', row).value = vehicle.productionYear ?? '';
   $('#client-vehicles').append(row);
 }
 

@@ -28,9 +28,12 @@ function numericValue(query) {
 }
 
 function clientFilter(query) {
-  return textFilters(query, [
+  const filter = textFilters(query, [
     'firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles.name', 'vehicles.registration', 'vehicles.vin'
   ], 'firstName', 'lastName');
+  const number = numericValue(query);
+  if (query && number !== null) filter.$or.push({ 'vehicles.powerKw': number }, { 'vehicles.engineCc': number }, { 'vehicles.productionYear': number });
+  return filter;
 }
 
 function articleFilter(query) {
@@ -61,7 +64,8 @@ function recordFilter(query, clientIds = [], articleIds = []) {
   if (date) filter.$or.push({ date: `${date[3]}-${date[2].padStart(2, '0')}-${date[1].padStart(2, '0')}` });
   const number = numericValue(query);
   if (number !== null) {
-    filter.$or.push({ 'items.quantity': number }, { 'items.price': number }, {
+    filter.$or.push({ 'client.vehicles.powerKw': number }, { 'client.vehicles.engineCc': number },
+      { 'client.vehicles.productionYear': number }, { 'items.quantity': number }, { 'items.price': number }, {
       $expr: {
         $and: [
           { $allElementsTrue: { $map: { input: '$items', as: 'item', in: { $and: [

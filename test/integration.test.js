@@ -56,7 +56,10 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
 
     const client = (await request('/clients', 'POST', {
       firstName: 'Ana', lastName: 'Anić', company: 'Servis d.o.o.', phone: '123', address: 'Ulica 1', note: 'Napomena klijenta',
-      vehicles: [{ name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234' }, { name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA' }]
+      vehicles: [
+        { name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234', powerKw: 93.5, engineCc: 1968, productionYear: 2021 },
+        { name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 0, engineCc: 0, productionYear: null }
+      ]
     })).body;
     const article = (await request('/articles', 'POST', {
       serialNumber: 'S.1, S.1-B, S.1-C', oeNumbers: ' OE-123, OE-456 ', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, note: 'Napomena artikla'
@@ -66,6 +69,19 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(client.note, 'Napomena klijenta');
     assert.equal(client.vehicles.length, 2);
     assert.equal(client.vehicles[0].vin, 'WVW12345678901234');
+    assert.equal(client.vehicles[0].powerKw, 93.5);
+    assert.equal(client.vehicles[0].engineCc, 1968);
+    assert.equal(client.vehicles[0].productionYear, 2021);
+    assert.equal(client.vehicles[1].powerKw, 0);
+    for (const [field, value] of [['powerKw', -1], ['powerKw', 'bad'], ['engineCc', -1], ['engineCc', 1.5], ['productionYear', 0], ['productionYear', 10000]]) {
+      assert.equal((await request('/clients', 'POST', {
+        firstName: 'N', lastName: 'N', phone: '1', address: 'A',
+        vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'INVALID', [field]: value }]
+      })).status, 400);
+    }
+    for (const query of ['93,5', '1968', '2021']) {
+      assert.equal((await request(`/search?q=${encodeURIComponent(query)}`)).body.clients.some((item) => item._id === client._id), true);
+    }
     assert.equal((await request('/clients', 'POST', {
       firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: [{ name: 'Golf', registration: 'ZG', vin: '' }]
     })).status, 400);
@@ -224,6 +240,9 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(created.body.items[0].serialNumber, 'S.1, S.1-B, S.1-C');
     assert.deepEqual(created.body.items[0].oeNumbers, ['OE-123', 'OE-456']);
     assert.equal(created.body.client.vehicles[0].vin, 'WVW12345678901234');
+    assert.equal(created.body.client.vehicles[0].powerKw, 93.5);
+    assert.equal(created.body.client.vehicles[0].engineCc, 1968);
+    assert.equal(created.body.client.vehicles[0].productionYear, 2021);
     assert.equal(created.body.stockApplied, true);
     const multiName = (await request('/clients', 'POST', {
       firstName: 'Ana Marija', lastName: 'Marić Kovač', phone: '42', address: 'A'
@@ -353,16 +372,24 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(updatedClient.body.note, 'Napomena klijenta');
     assert.equal(updatedClient.body.vehicles.length, 2);
     assert.equal(updatedClient.body.vehicles[0].vin, 'WVW12345678901234');
+    assert.equal(updatedClient.body.vehicles[0].powerKw, 93.5);
+    assert.equal((await request(`/clients/${client._id}`, 'PUT', {
+      firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2',
+      vehicles: [{ name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234' }]
+    })).status, 409);
     assert.equal((await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2',
       vehicles: [{ name: 'Golf', registration: 'ZG-123-AB' }]
     })).status, 400);
     const clientWithNewNote = await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2', note: 'Nova napomena',
-      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA' }]
+      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 70, engineCc: null, productionYear: 2011 }]
     });
     assert.equal(clientWithNewNote.body.note, 'Nova napomena');
     assert.equal(clientWithNewNote.body.vehicles.length, 1);
+    assert.equal(clientWithNewNote.body.vehicles[0].powerKw, 70);
+    assert.equal(clientWithNewNote.body.vehicles[0].engineCc, null);
+    assert.equal(clientWithNewNote.body.vehicles[0].productionYear, 2011);
     assert.equal((await request('/search?q=ZG-123-AB')).body.clients.length, 0);
     const updated = await request(`/articles/${article._id}`, 'PUT', {
       serialNumber: 'S.1', name: 'Novi naziv', manufacturer: 'Primjer', model: 'A', quantity: 3, price: 99, note: 'Nova napomena'
@@ -372,7 +399,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal((await request(`/clients/${client._id}`, 'DELETE')).status, 204);
     assert.equal((await request(`/articles/${article._id}`, 'DELETE')).status, 204);
 
-    for (const query of ['Ana Anić', 'Servis d.o.o.', 'Filter', 'S.1', 'WVW12345678901234', 'ZG-123-AB', 'OE-456', 'Zamjena', '25,00']) {
+    for (const query of ['Ana Anić', 'Servis d.o.o.', 'Filter', 'S.1', 'WVW12345678901234', 'ZG-123-AB', 'OE-456', 'Zamjena', '25,00', '93,5', '1968', '2021']) {
       const result = await request(`/records?q=${encodeURIComponent(query)}&from=2024-02-29&to=2024-02-29`);
       assert.equal(result.body.length, 1, query);
       assert.equal(result.body[0].client.lastName, 'Anić');

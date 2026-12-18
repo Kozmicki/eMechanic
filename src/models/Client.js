@@ -3,7 +3,10 @@ const mongoose = require('mongoose');
 const vehicleSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 150 },
   registration: { type: String, required: true, trim: true, maxlength: 40 },
-  vin: { type: String, required: true, trim: true, uppercase: true, maxlength: 100 }
+  vin: { type: String, required: true, trim: true, uppercase: true, maxlength: 100 },
+  powerKw: { type: Number, min: 0, default: null, validate: (value) => value === null || Number.isFinite(value) },
+  engineCc: { type: Number, min: 0, default: null, validate: (value) => value === null || Number.isSafeInteger(value) },
+  productionYear: { type: Number, min: 1, max: 9999, default: null, validate: (value) => value === null || Number.isSafeInteger(value) }
 }, { _id: false });
 
 const clientSchema = new mongoose.Schema({
