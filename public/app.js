@@ -207,7 +207,7 @@ function addVehicle(vehicle = {}) {
   const row = document.createElement('div');
   row.className = 'vehicle-row';
   row.innerHTML = `<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><label>Snaga (kW) <span>*</span><input class="vehicle-power" type="number" min="0" step="any" required></label><label>Obujam (cm³) <span>*</span><input class="vehicle-cc" type="number" min="0" step="1" required></label><label>Godina proizvodnje <span>*</span><input class="vehicle-year" type="number" min="1" max="9999" step="1" required></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>
-    <fieldset class="vehicle-services"><legend>Servisi i radovi</legend><div class="service-options">${vehicleServices.map((service) => `<label><input type="checkbox" class="vehicle-service" value="${escapeHtml(service)}">${escapeHtml(service)}</label>`).join('')}</div><label>Datum servisa <small>(neobvezno)</small><input class="vehicle-service-date" type="date"></label></fieldset>`;
+    <fieldset class="vehicle-services"><legend>Servisi i radovi</legend><div class="service-options">${vehicleServices.map((service) => `<label><input type="checkbox" class="vehicle-service" value="${escapeHtml(service)}">${escapeHtml(service)}</label>`).join('')}</div><label>Datum servisa <small>(obvezno uz odabrani servis ili rad)</small><input class="vehicle-service-date" type="date"></label></fieldset>`;
   $('.vehicle-name', row).value = vehicle.name || '';
   $('.vehicle-registration', row).value = vehicle.registration || '';
   $('.vehicle-vin', row).value = vehicle.vin || '';
@@ -218,10 +218,19 @@ function addVehicle(vehicle = {}) {
   const serviceDate = $('.vehicle-service-date', row);
   serviceDate.value = vehicle.serviceTypes?.length ? vehicle.serviceDate || '' : '';
   serviceDate.disabled = !vehicle.serviceTypes?.length;
+  serviceDate.required = !serviceDate.disabled;
+  serviceDate.addEventListener('invalid', () => {
+    if (serviceDate.validity.valueMissing) serviceDate.setCustomValidity('Unesite datum servisa za odabrane servise i radove.');
+  });
+  serviceDate.addEventListener('input', () => serviceDate.setCustomValidity(''));
   row.addEventListener('change', (event) => {
     if (!event.target.classList.contains('vehicle-service')) return;
     serviceDate.disabled = !$('.vehicle-service:checked', row);
-    if (serviceDate.disabled) serviceDate.value = '';
+    serviceDate.required = !serviceDate.disabled;
+    if (serviceDate.disabled) {
+      serviceDate.value = '';
+      serviceDate.setCustomValidity('');
+    }
   });
   $('#client-vehicles').append(row);
 }

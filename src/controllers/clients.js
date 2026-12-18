@@ -27,6 +27,9 @@ const dataFrom = (body) => {
       if (vehicle.serviceDate !== undefined && vehicle.serviceDate !== '' && !isDate(vehicle.serviceDate)) {
         throw httpError(400, 'Datum servisa nije valjan.');
       }
+      if (vehicle.serviceTypes?.length && !vehicle.serviceDate) {
+        throw httpError(400, 'Unesite datum servisa za odabrane servise i radove.');
+      }
       if (vehicle.serviceDate && !vehicle.serviceTypes?.length) {
         throw httpError(400, 'Za datum servisa odaberite barem jedan servis ili rad.');
       }

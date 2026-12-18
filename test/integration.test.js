@@ -60,7 +60,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
         { name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234', powerKw: 93.5, engineCc: 1968, productionYear: 2021,
           serviceTypes: ['Veliki servis', 'Kočnice naprijed'], serviceDate: '2023-01-26' },
         { name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 0, engineCc: 0, productionYear: 2011,
-          serviceTypes: ['Mali servis'], serviceDate: '' }
+          serviceTypes: ['Mali servis'], serviceDate: '2024-01-03' }
       ]
     })).body;
     const article = (await request('/articles', 'POST', {
@@ -78,6 +78,15 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.deepEqual(client.vehicles[0].serviceTypes, ['Veliki servis', 'Kočnice naprijed']);
     assert.equal(client.vehicles[0].serviceDate, '2023-01-26');
     assert.deepEqual(client.vehicles[1].serviceTypes, ['Mali servis']);
+    for (const serviceDate of ['', undefined]) {
+      const missingDate = await request('/clients', 'POST', {
+        firstName: 'N', lastName: 'N', phone: '1', address: 'A',
+        vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'INVALID', powerKw: 70, engineCc: 1600, productionYear: 2011,
+          serviceTypes: ['Mali servis'], serviceDate }]
+      });
+      assert.equal(missingDate.status, 400);
+      assert.match(missingDate.body.message, /Unesite datum servisa/);
+    }
     for (const fields of [
       { serviceTypes: ['Nepoznat servis'] }, { serviceTypes: ['Veliki servis', 'Veliki servis'] },
       { serviceTypes: null }, { serviceDate: '2024-02-30' }, { serviceDate: null }
@@ -421,6 +430,11 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(clientWithNewNote.body.vehicles[0].productionYear, 2011);
     assert.deepEqual(clientWithNewNote.body.vehicles[0].serviceTypes, ['Ulje i filteri', 'Kočnice nazad']);
     assert.equal(clientWithNewNote.body.vehicles[0].serviceDate, '2024-01-25');
+    assert.equal((await request(`/clients/${client._id}`, 'PUT', {
+      firstName: 'Ana', lastName: 'Novo', phone: '123', address: 'Ulica 2',
+      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 70, engineCc: 1600, productionYear: 2011,
+        serviceTypes: ['Mali servis'], serviceDate: '' }]
+    })).status, 400);
     assert.equal((await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', phone: '123', address: 'Ulica 2',
       vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA', powerKw: 70, engineCc: 1600, productionYear: 2011,
