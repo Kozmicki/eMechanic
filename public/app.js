@@ -79,7 +79,8 @@ function articleRows(articles) {
 
 function renderArticles() {
   const query = $('#article-filter').value.trim().toLocaleLowerCase('hr');
-  const articles = state.articles.filter((article) => [article.name, article.serialNumber, article.oeNumbers, article.manufacturer, article.model, article.note].join(' ').toLocaleLowerCase('hr').includes(query));
+  const articles = state.articles.filter((article) => [article.name, article.serialNumber, article.oeNumbers, article.manufacturer, article.model, article.note,
+    article.quantity, article.price, article.price == null ? '' : priceText(article.price)].join(' ').toLocaleLowerCase('hr').includes(query));
   $('#articles-list').innerHTML = articleRows(articles);
 }
 
@@ -183,7 +184,7 @@ function addVehicle(vehicle = {}) {
   }
   const row = document.createElement('div');
   row.className = 'vehicle-row';
-  row.innerHTML = '<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <small>(neobvezno)</small><input class="vehicle-vin" maxlength="100"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>';
+  row.innerHTML = '<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>';
   $('.vehicle-name', row).value = vehicle.name || '';
   $('.vehicle-registration', row).value = vehicle.registration || '';
   $('.vehicle-vin', row).value = vehicle.vin || '';

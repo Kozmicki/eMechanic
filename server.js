@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const createApp = require('./src/app');
 const { bootstrapAdmin } = require('./src/utils/users');
 const Article = require('./src/models/Article');
+const Client = require('./src/models/Client');
+const { prepareClientVinIndex } = require('./src/utils/clientVins');
 
 async function start() {
   if (!process.env.MONGODB_URI) {
@@ -20,6 +22,7 @@ async function start() {
     if (error.code === 11000) {
       throw new Error('Baza sadrži artikle s istim nazivom ili serijskim brojem. Uklonite duplikate prije pokretanja aplikacije.');
     }
+    await prepareClientVinIndex(Client);
     throw error;
   }
   await bootstrapAdmin(process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD);

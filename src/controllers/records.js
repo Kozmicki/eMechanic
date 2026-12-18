@@ -3,7 +3,7 @@ const Client = require('../models/Client');
 const Article = require('../models/Article');
 const Record = require('../models/Record');
 const { isDate, httpError } = require('../utils/validation');
-const { searchTerm, recordFilter } = require('../utils/search');
+const { searchTerm, clientFilter, articleFilter, recordFilter } = require('../utils/search');
 const { serialNumbersOf } = require('../utils/serialNumbers');
 
 exports.list = async (req, res) => {
@@ -14,7 +14,11 @@ exports.list = async (req, res) => {
   }
   if (from && to && from > to) throw httpError(400, 'Početni datum mora biti prije završnog datuma.');
 
-  const filter = recordFilter(q);
+  const [clients, articles] = q ? await Promise.all([
+    Client.find(clientFilter(q)).select('_id').lean(),
+    Article.find(articleFilter(q)).select('_id').lean()
+  ]) : [[], []];
+  const filter = recordFilter(q, clients.map((client) => client._id), articles.map((article) => article._id));
   if (from || to) {
     filter.date = {};
     if (from) filter.date.$gte = from;
@@ -129,7 +133,8 @@ async function saveRecord(data, oldRecord, session) {
     const source = previous || articleMap.get(item.articleId);
     return {
       articleId: item.articleId, serialNumber: serialNumbersOf(source.serialNumber).join(', '), name: source.name,
-      manufacturer: source.manufacturer, model: source.model, quantity: item.quantity, price: source.price
+      manufacturer: source.manufacturer, model: source.model, quantity: item.quantity, price: source.price,
+      oeNumbers: source.oeNumbers, note: source.note
     };
   });
   const snapshot = oldRecord && String(oldRecord.clientId) === data.clientId ? oldRecord.client : client;
@@ -137,7 +142,7 @@ async function saveRecord(data, oldRecord, session) {
     clientId: data.clientId,
     client: {
       firstName: snapshot.firstName, lastName: snapshot.lastName, company: snapshot.company,
-      phone: snapshot.phone, address: snapshot.address
+      phone: snapshot.phone, address: snapshot.address, note: snapshot.note, vehicles: snapshot.vehicles
     },
     items: snapshots, date: data.date, note: data.note, stockApplied: true
   };

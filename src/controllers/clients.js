@@ -1,14 +1,22 @@
 const Client = require('../models/Client');
 const { httpError } = require('../utils/validation');
+const { normalizeVin } = require('../utils/clientVins');
 
 const fields = ['firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles'];
 const dataFrom = (body) => {
   if (body.vehicles !== undefined && (!Array.isArray(body.vehicles) || body.vehicles.length > 100 ||
       body.vehicles.some((vehicle) => !vehicle || typeof vehicle.name !== 'string' || typeof vehicle.registration !== 'string' ||
-        (vehicle.vin !== undefined && typeof vehicle.vin !== 'string')))) {
-    throw httpError(400, 'Unesite najviše 100 vozila s nazivom i registracijom.');
+        typeof vehicle.vin !== 'string' || !vehicle.vin.trim()))) {
+    throw httpError(400, 'Unesite najviše 100 vozila s nazivom, registracijom i VIN brojem.');
   }
-  return Object.fromEntries(fields.map((field) => [field, body[field]]));
+  const data = Object.fromEntries(fields.map((field) => [field, body[field]]));
+  if (body.vehicles !== undefined) {
+    const vins = body.vehicles.map((vehicle) => normalizeVin(vehicle.vin));
+    if (new Set(vins).size !== vins.length) throw httpError(409, 'Isti VIN broj ne može se unijeti više puta.');
+    data.vehicles = body.vehicles.map((vehicle, index) => ({ ...vehicle, vin: vins[index] }));
+    data.vinKeys = vins;
+  }
+  return data;
 };
 
 exports.list = async (req, res) => {
@@ -26,9 +34,6 @@ exports.update = async (req, res) => {
   const data = dataFrom(req.body || {});
   if (!Object.hasOwn(req.body || {}, 'note')) delete data.note;
   if (!Object.hasOwn(req.body || {}, 'vehicles')) delete data.vehicles;
-  if (data.vehicles?.some((vehicle) => vehicle.vin === undefined) && client.vehicles.some((vehicle) => vehicle.vin)) {
-    throw httpError(409, 'Ponovno učitajte stranicu prije spremanja vozila s VIN brojem.');
-  }
   client.set(data);
   await client.save();
   res.json(client);

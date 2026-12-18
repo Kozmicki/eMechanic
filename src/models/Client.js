@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const vehicleSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 150 },
   registration: { type: String, required: true, trim: true, maxlength: 40 },
-  vin: { type: String, trim: true, maxlength: 100, default: '' }
+  vin: { type: String, required: true, trim: true, uppercase: true, maxlength: 100 }
 }, { _id: false });
 
 const clientSchema = new mongoose.Schema({
@@ -13,7 +13,10 @@ const clientSchema = new mongoose.Schema({
   phone: { type: String, required: true, trim: true, maxlength: 100 },
   address: { type: String, required: true, trim: true, maxlength: 300 },
   note: { type: String, trim: true, maxlength: 2000, default: '' },
-  vehicles: { type: [vehicleSchema], default: [], validate: (vehicles) => vehicles.length <= 100 }
+  vehicles: { type: [vehicleSchema], default: [], validate: (vehicles) => vehicles.length <= 100 },
+  vinKeys: { type: [String], default: [], select: false }
 }, { timestamps: true });
+
+clientSchema.index({ vinKeys: 1 }, { unique: true, partialFilterExpression: { vinKeys: { $type: 'string' } } });
 
 module.exports = mongoose.model('Client', clientSchema);

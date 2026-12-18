@@ -5,7 +5,9 @@ const clientSnapshot = new mongoose.Schema({
   lastName: String,
   company: String,
   phone: String,
-  address: String
+  address: String,
+  note: String,
+  vehicles: [{ _id: false, name: String, registration: String, vin: String }]
 }, { _id: false });
 
 const itemSnapshot = new mongoose.Schema({
@@ -15,7 +17,9 @@ const itemSnapshot = new mongoose.Schema({
   manufacturer: String,
   model: String,
   quantity: Number,
-  price: Number
+  price: Number,
+  oeNumbers: [String],
+  note: String
 }, { _id: false });
 
 const recordSchema = new mongoose.Schema({

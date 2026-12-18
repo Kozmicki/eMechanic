@@ -6,11 +6,14 @@ const createApp = require('../src/app');
 const { bootstrapAdmin } = require('../src/utils/users');
 const Record = require('../src/models/Record');
 const Article = require('../src/models/Article');
+const Client = require('../src/models/Client');
+const { prepareClientVinIndex } = require('../src/utils/clientVins');
 
 test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: !process.env.TEST_MONGODB_URI }, async () => {
   const dbName = `emechanic_test_${randomUUID().replaceAll('-', '')}`;
   await mongoose.connect(process.env.TEST_MONGODB_URI, { dbName, serverSelectionTimeoutMS: 5000 });
   await Article.init();
+  await prepareClientVinIndex(Client);
   await bootstrapAdmin('admin', 'test-admin-password');
   const server = createApp({ sessionSecret: 'test-session-secret-with-at-least-32-characters' }).listen(0);
   try {
@@ -53,7 +56,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
 
     const client = (await request('/clients', 'POST', {
       firstName: 'Ana', lastName: 'Anić', company: 'Servis d.o.o.', phone: '123', address: 'Ulica 1', note: 'Napomena klijenta',
-      vehicles: [{ name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234' }, { name: 'Astra', registration: 'ST-987-CD' }]
+      vehicles: [{ name: 'Golf', registration: 'ZG-123-AB', vin: 'WVW12345678901234' }, { name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA' }]
     })).body;
     const article = (await request('/articles', 'POST', {
       serialNumber: 'S.1, S.1-B, S.1-C', oeNumbers: ' OE-123, OE-456 ', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, note: 'Napomena artikla'
@@ -63,6 +66,25 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(client.note, 'Napomena klijenta');
     assert.equal(client.vehicles.length, 2);
     assert.equal(client.vehicles[0].vin, 'WVW12345678901234');
+    assert.equal((await request('/clients', 'POST', {
+      firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: [{ name: 'Golf', registration: 'ZG', vin: '' }]
+    })).status, 400);
+    assert.equal((await request('/clients', 'POST', {
+      firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: [{ name: 'Golf', registration: 'ZG', vin: ' wvw12345678901234 ' }]
+    })).status, 409);
+    assert.equal((await request('/clients', 'POST', {
+      firstName: 'N', lastName: 'N', phone: '1', address: 'A',
+      vehicles: [{ name: 'Golf', registration: 'ZG', vin: 'ISTI' }, { name: 'Polo', registration: 'ST', vin: ' isti ' }]
+    })).status, 409);
+    const simultaneousVins = await Promise.all(['One', 'Two'].map((firstName) => request('/clients', 'POST', {
+      firstName, lastName: 'Test', phone: '1', address: 'A', vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'IZMJENICNI' }]
+    })));
+    assert.deepEqual(simultaneousVins.map((result) => result.status).sort(), [201, 409]);
+    const winner = simultaneousVins.find((result) => result.status === 201).body;
+    assert.equal((await request(`/clients/${winner._id}`, 'PUT', {
+      firstName: winner.firstName, lastName: 'Test', phone: '1', address: 'A',
+      vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'wvw12345678901234' }]
+    })).status, 409);
     assert.equal((await request('/search?q=WVW12345678901234')).body.clients[0]._id, client._id);
     assert.equal((await request('/search?q=ZG-123-AB')).body.clients[0]._id, client._id);
     assert.equal((await request('/search?q=Golf')).body.clients[0]._id, client._id);
@@ -106,6 +128,10 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(noPrice.status, 201);
     assert.equal(noPrice.body.price, null);
     assert.deepEqual(noPrice.body.oeNumbers, []);
+    const formattedPrice = await request('/articles', 'POST', {
+      serialNumber: 'VISOKA-CIJENA', name: 'Visoka cijena', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1234.56
+    });
+    assert.equal((await request(`/search?q=${encodeURIComponent('1.234,56 €')}`)).body.articles.some((item) => item._id === formattedPrice.body._id), true);
     const zeroPrice = await request('/articles', 'POST', {
       serialNumber: 'NULA-CIJENA', name: 'Cijena nula', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 0
     });
@@ -196,7 +222,33 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(created.status, 201);
     assert.equal(created.body.items[0].price, 12.5);
     assert.equal(created.body.items[0].serialNumber, 'S.1, S.1-B, S.1-C');
+    assert.deepEqual(created.body.items[0].oeNumbers, ['OE-123', 'OE-456']);
+    assert.equal(created.body.client.vehicles[0].vin, 'WVW12345678901234');
     assert.equal(created.body.stockApplied, true);
+    const multiName = (await request('/clients', 'POST', {
+      firstName: 'Ana Marija', lastName: 'Marić Kovač', phone: '42', address: 'A'
+    })).body;
+    const multiNameRecord = (await request('/records', 'POST', {
+      clientId: multiName._id, date: '2024-01-01', items: [{ articleId: article._id, quantity: 1 }]
+    })).body;
+    const multiNameSearch = (await request(`/search?q=${encodeURIComponent('Ana Marija Marić')}`)).body;
+    assert.equal(multiNameSearch.clients.some((item) => item._id === multiName._id), true);
+    assert.equal(multiNameSearch.records.some((item) => item._id === multiNameRecord._id), true);
+    assert.equal((await request(`/records/${multiNameRecord._id}`, 'DELETE', { __v: multiNameRecord.__v })).status, 200);
+    const oldLinked = await Record.collection.insertOne({
+      clientId: new mongoose.Types.ObjectId(client._id), client: { firstName: 'Stari', lastName: 'Ispis' },
+      items: [{ articleId: new mongoose.Types.ObjectId(article._id), name: 'Stari filter', quantity: 1, price: 1 }], date: '2023-01-01'
+    });
+    for (const query of ['WVW12345678901234', 'OE-456']) {
+      assert.equal((await request(`/search?q=${query}`)).body.records.some((item) => item._id === String(oldLinked.insertedId)), true);
+    }
+    await Record.collection.deleteOne({ _id: oldLinked.insertedId });
+    for (const query of ['WVW12345678901234', 'ZG-123-AB', 'Golf', 'OE-456', 'Napomena klijenta',
+      'Napomena artikla', 'Zamjena', '29.02.2024.', '29.02', '12,50', '25,00', created.body._id, created.body._id.slice(5, 15)]) {
+      const results = await request(`/search?q=${encodeURIComponent(query)}`);
+      assert.equal(results.body.records.some((item) => item._id === created.body._id), true, query);
+    }
+    assert.equal((await request('/search?q=12%2C50')).body.articles.some((item) => item._id === article._id), true);
     const search = (await request('/search?q=Filter')).body;
     assert.equal(search.articles.some((item) => item._id === article._id), true);
     assert.equal(search.records.some((item) => item._id === created.body._id), true);
@@ -302,10 +354,10 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal((await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2',
       vehicles: [{ name: 'Golf', registration: 'ZG-123-AB' }]
-    })).status, 409);
+    })).status, 400);
     const clientWithNewNote = await request(`/clients/${client._id}`, 'PUT', {
       firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2', note: 'Nova napomena',
-      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: '' }]
+      vehicles: [{ name: 'Astra', registration: 'ST-987-CD', vin: 'VIN-ASTRA' }]
     });
     assert.equal(clientWithNewNote.body.note, 'Nova napomena');
     assert.equal(clientWithNewNote.body.vehicles.length, 1);
@@ -318,7 +370,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal((await request(`/clients/${client._id}`, 'DELETE')).status, 204);
     assert.equal((await request(`/articles/${article._id}`, 'DELETE')).status, 204);
 
-    for (const query of ['Ana Anić', 'Servis d.o.o.', 'Filter', 'S.1']) {
+    for (const query of ['Ana Anić', 'Servis d.o.o.', 'Filter', 'S.1', 'WVW12345678901234', 'ZG-123-AB', 'OE-456', 'Zamjena', '25,00']) {
       const result = await request(`/records?q=${encodeURIComponent(query)}&from=2024-02-29&to=2024-02-29`);
       assert.equal(result.body.length, 1, query);
       assert.equal(result.body[0].client.lastName, 'Anić');
