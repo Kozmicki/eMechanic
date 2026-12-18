@@ -2,38 +2,18 @@ const mongoose = require('mongoose');
 const Client = require('../models/Client');
 const Article = require('../models/Article');
 const Record = require('../models/Record');
-const { isDate, escapeRegex, httpError } = require('../utils/validation');
+const { isDate, httpError } = require('../utils/validation');
+const { searchTerm, recordFilter } = require('../utils/search');
 
 exports.list = async (req, res) => {
-  const { q = '', from, to } = req.query;
-  if (typeof q !== 'string' || q.length > 200) throw httpError(400, 'Pojam za pretragu nije valjan.');
+  const { from, to } = req.query;
+  const q = searchTerm(req.query.q ?? '');
   if ((from !== undefined && !isDate(from)) || (to !== undefined && !isDate(to))) {
     throw httpError(400, 'Datum nije valjan.');
   }
   if (from && to && from > to) throw httpError(400, 'Početni datum mora biti prije završnog datuma.');
 
-  const filter = {};
-  if (q.trim()) {
-    const pattern = escapeRegex(q.trim());
-    filter.$or = [
-      { 'client.firstName': { $regex: pattern, $options: 'i' } },
-      { 'client.lastName': { $regex: pattern, $options: 'i' } },
-      { 'client.company': { $regex: pattern, $options: 'i' } },
-      { 'items.name': { $regex: pattern, $options: 'i' } },
-      { 'items.serialNumber': { $regex: pattern, $options: 'i' } },
-      { 'items.manufacturer': { $regex: pattern, $options: 'i' } },
-      { 'items.model': { $regex: pattern, $options: 'i' } }
-    ];
-    const names = q.trim().split(/\s+/);
-    if (names.length > 1) {
-      filter.$or.push({
-        $and: [
-          { 'client.firstName': { $regex: escapeRegex(names[0]), $options: 'i' } },
-          { 'client.lastName': { $regex: escapeRegex(names.slice(1).join(' ')), $options: 'i' } }
-        ]
-      });
-    }
-  }
+  const filter = recordFilter(q);
   if (from || to) {
     filter.date = {};
     if (from) filter.date.$gte = from;

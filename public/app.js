@@ -50,25 +50,35 @@ function showPage() {
   $$('nav a').forEach((link) => link.classList.toggle('active', link.dataset.page === current));
 }
 
-function renderClients() {
-  const query = $('#client-filter').value.trim().toLocaleLowerCase('hr');
-  const clients = state.clients.filter((client) => [client.firstName, client.lastName, client.company, client.phone, client.address, client.note].join(' ').toLocaleLowerCase('hr').includes(query));
-  $('#clients-list').innerHTML = clients.map((client) => `<tr>
+function clientRows(clients) {
+  return clients.map((client) => `<tr>
     <td><strong>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</strong>${client.note ? `<small class="article-note">${escapeHtml(client.note)}</small>` : ''}</td><td>${escapeHtml(client.company || '—')}</td>
     <td>${escapeHtml(client.phone)}</td><td>${escapeHtml(client.address)}</td>
+    <td>${(client.vehicles || []).map((vehicle) => `${escapeHtml(vehicle.name)} <small>${escapeHtml(vehicle.registration)}</small>`).join('<br>') || '—'}</td>
     <td><div class="actions"><button class="action" data-edit-client="${client._id}">Uredi</button><button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
-  </tr>`).join('') || '<tr><td class="empty" colspan="5">Nema klijenata za prikaz.</td></tr>';
+  </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema klijenata za prikaz.</td></tr>';
 }
 
-function renderArticles() {
-  const query = $('#article-filter').value.trim().toLocaleLowerCase('hr');
-  const articles = state.articles.filter((article) => [article.name, article.serialNumber, article.manufacturer, article.model, article.note].join(' ').toLocaleLowerCase('hr').includes(query));
-  $('#articles-list').innerHTML = articles.map((article) => `<tr class="${article.quantity === 0 ? 'out-of-stock' : ''}">
+function renderClients() {
+  const query = $('#client-filter').value.trim().toLocaleLowerCase('hr');
+  const clients = state.clients.filter((client) => [client.firstName, client.lastName, client.company, client.phone, client.address, client.note,
+    ...(client.vehicles || []).flatMap((vehicle) => [vehicle.name, vehicle.registration])].join(' ').toLocaleLowerCase('hr').includes(query));
+  $('#clients-list').innerHTML = clientRows(clients);
+}
+
+function articleRows(articles) {
+  return articles.map((article) => `<tr class="${article.quantity === 0 ? 'out-of-stock' : ''}">
     <td><strong>${escapeHtml(article.name)}</strong>${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(article.serialNumber)}</td>
     <td>${escapeHtml(article.manufacturer)}<small>${escapeHtml(article.model)}</small></td>
     <td>${article.quantity === 0 ? '<span class="stock-empty">0 · Nema na zalihi</span>' : article.quantity}</td><td>${money(article.price)}</td>
     <td><div class="actions"><button class="action" data-edit-article="${article._id}">Uredi</button><button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
   </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema artikala za prikaz.</td></tr>';
+}
+
+function renderArticles() {
+  const query = $('#article-filter').value.trim().toLocaleLowerCase('hr');
+  const articles = state.articles.filter((article) => [article.name, article.serialNumber, article.manufacturer, article.model, article.note].join(' ').toLocaleLowerCase('hr').includes(query));
+  $('#articles-list').innerHTML = articleRows(articles);
 }
 
 function updateSelects() {
@@ -128,6 +138,10 @@ function openForm(kind, id) {
       if (form.elements[key]) form.elements[key].value = entry[key];
     });
   }
+  if (kind === 'client') {
+    $('#client-vehicles').replaceChildren();
+    (entry?.vehicles || []).forEach(addVehicle);
+  }
   $(`#${kind}-title`).textContent = kind === 'client' ? (entry ? 'Uredi klijenta' : 'Novi klijent') : (entry ? 'Uredi artikal' : 'Novi artikal');
   $(`#${kind}-dialog`).showModal();
 }
@@ -141,11 +155,32 @@ async function saveForm(form, kind) {
     data.price = Number(data.price);
     if (id) data.__v = Number(data.__v);
     else delete data.__v;
+  } else {
+    data.vehicles = $$('.vehicle-row', form).map((row) => ({
+      name: $('.vehicle-name', row).value,
+      registration: $('.vehicle-registration', row).value
+    }));
   }
   await api(`/${kind}s${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) });
   $(`#${kind}-dialog`).close();
   await refresh();
+  refreshSearchResults();
   notice(kind === 'client' ? 'Klijent je spremljen.' : 'Artikal je spremljen.');
+}
+
+function addVehicle(vehicle = {}) {
+  if ($$('.vehicle-row').length >= 100) {
+    const formError = $('#client-form .form-error');
+    formError.textContent = 'Možete dodati najviše 100 vozila.';
+    formError.hidden = false;
+    return;
+  }
+  const row = document.createElement('div');
+  row.className = 'vehicle-row';
+  row.innerHTML = '<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>';
+  $('.vehicle-name', row).value = vehicle.name || '';
+  $('.vehicle-registration', row).value = vehicle.registration || '';
+  $('#client-vehicles').append(row);
 }
 
 function addItem() {
@@ -176,6 +211,13 @@ function renderResults(target, records) {
   records.forEach((record) => state.records.set(record._id, record));
   target.innerHTML = `<p class="results-title">Pronađeno ispisa: ${records.length}</p><div class="table-wrap"><table><thead><tr><th>Datum</th><th>Klijent</th><th>Artikli</th><th></th></tr></thead><tbody>${records.map((record) =>
     `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><strong>${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</strong>${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item) => `${escapeHtml(item.name)} (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button><button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>`;
+}
+
+function renderGlobalResults(result) {
+  const target = $('#search-results');
+  target.innerHTML = `<p class="results-title">Klijenti: ${result.clients.length}</p><div class="table-wrap"><table><thead><tr><th>Ime i prezime</th><th>Tvrtka</th><th>Telefon</th><th>Adresa</th><th>Vozila</th><th></th></tr></thead><tbody>${clientRows(result.clients)}</tbody></table></div>
+    <p class="results-title">Artikli: ${result.articles.length}</p><div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski broj</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody>${articleRows(result.articles)}</tbody></table></div><div id="search-record-results"></div>`;
+  renderResults($('#search-record-results'), result.records);
 }
 
 function resetRecordForm() {
@@ -234,6 +276,7 @@ $('#article-filter').addEventListener('input', renderArticles);
 $('#client-form').addEventListener('submit', (event) => { event.preventDefault(); const form = event.currentTarget; run(() => saveForm(form, 'client'), form); });
 $('#article-form').addEventListener('submit', (event) => { event.preventDefault(); const form = event.currentTarget; run(() => saveForm(form, 'article'), form); });
 $('#add-item').addEventListener('click', addItem);
+$('#add-vehicle').addEventListener('click', () => addVehicle());
 $('#cancel-record-edit').addEventListener('click', resetRecordForm);
 $('#print-record').addEventListener('click', () => window.print());
 document.addEventListener('click', (event) => {
@@ -264,7 +307,8 @@ document.addEventListener('click', (event) => {
       }
     });
   }
-  if (button.classList.contains('remove-item')) {
+  if (button.classList.contains('remove-vehicle')) button.closest('.vehicle-row').remove();
+  else if (button.classList.contains('remove-item')) {
     if ($$('.item-row').length === 1) return notice('Ispis mora sadržavati barem jednu stavku.', true);
     button.closest('.item-row').remove();
     updateItemLimits();
@@ -274,6 +318,7 @@ document.addEventListener('click', (event) => {
     run(async () => {
       await api(`/${kind}s/${button.dataset.deleteClient || button.dataset.deleteArticle}`, { method: 'DELETE' });
       await refresh();
+      refreshSearchResults();
       notice(kind === 'client' ? 'Klijent je obrisan.' : 'Artikal je obrisan.');
     });
   }
@@ -331,7 +376,10 @@ function refreshSearchResults() {
 $('#search-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const params = new URLSearchParams(new FormData(event.currentTarget));
-  run(async () => renderResults($('#search-results'), await api(`/records?${params}`)));
+  run(async () => {
+    await refresh();
+    renderGlobalResults(await api(`/search?${params}`));
+  });
 });
 $('#date-search-form').addEventListener('submit', (event) => {
   event.preventDefault();

@@ -34,9 +34,10 @@ Prvi administrator stvara se samo ako u bazi nema korisnika; kasnije izmjene `AD
 ## Korištenje
 
 - U odjeljcima **Klijenti** i **Artikli** dodajte, uredite ili obrišite podatke.
+- Klijentu možete dodati više vozila s nazivom i registracijom, urediti ih ili ukloniti.
 - Svaki artikal mora imati jedinstven serijski broj i naziv, neovisno o velikim i malim slovima; proizvođač i model smiju se ponavljati. I kod klijenata i kod artikala možete upisati neobveznu napomenu.
 - Pod **Novi ispis** odaberite klijenta, datum i jednu ili više stavki; ispis možete pregledati, ispisati ili spremiti kao PDF putem preglednika.
-- **Pretraga ispisa** pronalazi ispise prema imenu, prezimenu, punom imenu, tvrtki ili podacima artikla. **Ispisi po datumu** uključuju oba odabrana datuma.
+- **Pretraga** odvojeno prikazuje pronađene klijente, artikle i ispise. Klijente možete pronaći i prema vozilu ili registraciji. **Ispisi po datumu** uključuju oba odabrana datuma.
 - Ispis čuva kopiju podataka klijenta, artikala i cijena u trenutku izrade, pa naknadne izmjene i brisanja ne mijenjaju prethodne ispise.
 - Ukupna količina pojedinog artikla na ispisu ne može premašiti trenutno navedenu količinu, uključujući više stavki istog artikla. Spremanje ispisa automatski smanjuje dostupnu količinu; artikli s količinom 0 ostaju u popisu, ali ne mogu se odabrati. Kod artikla možete dodati i neobveznu napomenu.
 - Količine se smanjuju za nove ispise. Ispisi izrađeni prije uvođenja ove funkcije nisu naknadno uračunati; po potrebi ručno uskladite postojeće stanje.
@@ -45,6 +46,10 @@ Prvi administrator stvara se samo ako u bazi nema korisnika; kasnije izmjene `AD
 - Cijene su prikazane u eurima. Ispis nije fiskalni račun.
 
 Ako u postojećoj bazi već postoje artikli s jednakim nazivom ili serijskim brojem, aplikacija se neće pokrenuti dok ih ručno ne uskladite. Podaci se ne brišu automatski.
+
+### OE brojevi i zamjenski dijelovi
+
+Za vanjski katalog zamjenskih dijelova potreban je pristup davatelju podataka, primjerice [TecDoc Web Serviceu](https://www.tecalliance.net/products/cards/tecdoc-web-service), koji podržava pretragu po OE broju. Aplikacija trenutačno nije povezana s vanjskim katalogom. Nakon ugovaranja pristupa mogu se dodati OE brojevi kao tekstualni popis kod artikla te poslužiteljski upit prema odabranom API-ju; podatke o pristupu treba čuvati u varijablama okruženja. Kompatibilnost s vozilom treba provjeriti prema podacima davatelja, a ne pretpostaviti samo iz naziva dijela.
 
 Pristup evidenciji zahtijeva prijavu. Projekt je namijenjen lokalnom korištenju ili zaštićenoj privatnoj mreži; nemojte ga izlagati internetu bez HTTPS-a i dodatne sigurnosne konfiguracije. Za HTTPS preko pouzdanog obrnutog proxyja postavite `COOKIE_SECURE=true` i `TRUST_PROXY=true` te spriječite izravan pristup Node.js poslužitelju.
 

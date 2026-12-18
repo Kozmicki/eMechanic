@@ -1,8 +1,14 @@
 const Client = require('../models/Client');
 const { httpError } = require('../utils/validation');
 
-const fields = ['firstName', 'lastName', 'company', 'phone', 'address', 'note'];
-const dataFrom = (body) => Object.fromEntries(fields.map((field) => [field, body[field]]));
+const fields = ['firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles'];
+const dataFrom = (body) => {
+  if (body.vehicles !== undefined && (!Array.isArray(body.vehicles) || body.vehicles.length > 100 ||
+      body.vehicles.some((vehicle) => !vehicle || typeof vehicle.name !== 'string' || typeof vehicle.registration !== 'string'))) {
+    throw httpError(400, 'Unesite najviše 100 vozila s nazivom i registracijom.');
+  }
+  return Object.fromEntries(fields.map((field) => [field, body[field]]));
+};
 
 exports.list = async (req, res) => {
   res.json(await Client.find().sort({ lastName: 1, firstName: 1 }).lean());
@@ -18,6 +24,7 @@ exports.update = async (req, res) => {
   if (!client) throw httpError(404, 'Klijent nije pronađen.');
   const data = dataFrom(req.body || {});
   if (!Object.hasOwn(req.body || {}, 'note')) delete data.note;
+  if (!Object.hasOwn(req.body || {}, 'vehicles')) delete data.vehicles;
   client.set(data);
   await client.save();
   res.json(client);

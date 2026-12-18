@@ -34,6 +34,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     const encodedPage = await fetch(`http://127.0.0.1:${server.address().port}/%69ndex.html`, { redirect: 'manual' });
     assert.notEqual(encodedPage.status, 200);
     assert.equal((await request('/clients', 'GET', undefined, '')).status, 401);
+    assert.equal((await request('/search?q=A', 'GET', undefined, '')).status, 401);
     assert.equal((await request('/auth/login', 'POST', { username: 'admin', password: 'pogresno' }, '')).status, 401);
     const login = await request('/auth/login', 'POST', { username: 'admin', password: 'test-admin-password' }, '');
     assert.equal(login.status, 200);
@@ -51,7 +52,8 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal((await request('/clients', 'GET', undefined, regularCookie)).status, 401);
 
     const client = (await request('/clients', 'POST', {
-      firstName: 'Ana', lastName: 'Anić', company: 'Servis d.o.o.', phone: '123', address: 'Ulica 1', note: 'Napomena klijenta'
+      firstName: 'Ana', lastName: 'Anić', company: 'Servis d.o.o.', phone: '123', address: 'Ulica 1', note: 'Napomena klijenta',
+      vehicles: [{ name: 'Golf', registration: 'ZG-123-AB' }, { name: 'Astra', registration: 'ST-987-CD' }]
     })).body;
     const article = (await request('/articles', 'POST', {
       serialNumber: 'S.1', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, note: 'Napomena artikla'
@@ -59,6 +61,18 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.ok(client._id);
     assert.ok(article._id);
     assert.equal(client.note, 'Napomena klijenta');
+    assert.equal(client.vehicles.length, 2);
+    assert.equal((await request('/search?q=ZG-123-AB')).body.clients[0]._id, client._id);
+    assert.equal((await request('/search?q=Golf')).body.clients[0]._id, client._id);
+    assert.equal((await request('/search?q=Ana%20Ani%C4%87')).body.clients[0]._id, client._id);
+    assert.equal((await request('/search?q=Filter')).body.articles[0]._id, article._id);
+    assert.deepEqual((await request('/search?q=nepostojeci')).body, { clients: [], articles: [], records: [] });
+    assert.equal((await request('/clients', 'POST', {
+      firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: [{ name: 'Golf', registration: '' }]
+    })).status, 400);
+    assert.equal((await request('/clients', 'POST', {
+      firstName: 'N', lastName: 'N', phone: '1', address: 'A', vehicles: 'Golf'
+    })).status, 400);
     assert.equal(article.note, 'Napomena artikla');
     const sameSerial = await request('/articles', 'POST', {
       serialNumber: ' s.1 ', name: 'Drugi', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
@@ -119,6 +133,10 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(created.status, 201);
     assert.equal(created.body.items[0].price, 12.5);
     assert.equal(created.body.stockApplied, true);
+    const search = (await request('/search?q=Filter')).body;
+    assert.equal(search.articles.some((item) => item._id === article._id), true);
+    assert.equal(search.records.some((item) => item._id === created.body._id), true);
+    assert.equal((await request('/search?q=Sx1')).body.articles.length, 0);
     assert.equal((await request('/articles')).body.find((item) => item._id === article._id).quantity, 3);
     assert.equal((await request(`/articles/${article._id}`, 'PUT', {
       serialNumber: 'S.1', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, __v: article.__v
@@ -209,10 +227,14 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     });
     assert.equal(updatedClient.status, 200);
     assert.equal(updatedClient.body.note, 'Napomena klijenta');
+    assert.equal(updatedClient.body.vehicles.length, 2);
     const clientWithNewNote = await request(`/clients/${client._id}`, 'PUT', {
-      firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2', note: 'Nova napomena'
+      firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2', note: 'Nova napomena',
+      vehicles: [{ name: 'Astra', registration: 'ST-987-CD' }]
     });
     assert.equal(clientWithNewNote.body.note, 'Nova napomena');
+    assert.equal(clientWithNewNote.body.vehicles.length, 1);
+    assert.equal((await request('/search?q=ZG-123-AB')).body.clients.length, 0);
     const updated = await request(`/articles/${article._id}`, 'PUT', {
       serialNumber: 'S.1', name: 'Novi naziv', manufacturer: 'Primjer', model: 'A', quantity: 3, price: 99, note: 'Nova napomena'
     });

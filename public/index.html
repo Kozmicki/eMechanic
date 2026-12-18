@@ -18,7 +18,7 @@
         <a href="#klijenti" data-page="klijenti"><span>◉</span> Klijenti</a>
         <a href="#artikli" data-page="artikli"><span>▦</span> Artikli</a>
         <a href="#novi-ispis" data-page="novi-ispis"><span>＋</span> Novi ispis</a>
-        <a href="#pretraga" data-page="pretraga"><span>⌕</span> Pretraga ispisa</a>
+        <a href="#pretraga" data-page="pretraga"><span>⌕</span> Pretraga</a>
         <a href="#razdoblje" data-page="razdoblje"><span>▤</span> Ispisi po datumu</a>
         <a href="#administracija" data-page="administracija" class="admin-only" hidden><span>⚙</span> Administracija</a>
       </nav>
@@ -32,7 +32,7 @@
           <div class="page-heading"><div><p class="eyebrow">ADRESAR</p><h1>Klijenti</h1><p>Upravljajte podacima svojih klijenata na jednom mjestu.</p></div><button id="new-client" class="button primary">＋ Novi klijent</button></div>
           <div class="card">
             <div class="card-heading"><div><h2>Popis klijenata</h2><p>Svi vaši klijenti i kontaktni podaci.</p></div><input id="client-filter" class="filter" type="search" placeholder="Pretraži klijente..." aria-label="Pretraži klijente"></div>
-            <div class="table-wrap"><table><thead><tr><th>Ime i prezime</th><th>Tvrtka</th><th>Telefon</th><th>Adresa</th><th></th></tr></thead><tbody id="clients-list"></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>Ime i prezime</th><th>Tvrtka</th><th>Telefon</th><th>Adresa</th><th>Vozila</th><th></th></tr></thead><tbody id="clients-list"></tbody></table></div>
           </div>
         </section>
         <section id="artikli" class="page" hidden>
@@ -58,8 +58,8 @@
           </form>
         </section>
         <section id="pretraga" class="page" hidden>
-          <div class="page-heading"><div><p class="eyebrow">ARHIVA</p><h1>Pretraga ispisa</h1><p>Pronađite ispis prema klijentu, tvrtki ili artiklu.</p></div></div>
-          <div class="card"><form id="search-form" class="search-bar"><label>Pojam za pretragu<input name="q" type="search" maxlength="200" placeholder="Ime i prezime, tvrtka ili artikal"></label><button class="button primary">Pretraži</button></form><div id="search-results"></div></div>
+          <div class="page-heading"><div><p class="eyebrow">EVIDENCIJA</p><h1>Pretraga</h1><p>Pretražite klijente, vozila, artikle i ispise na jednom mjestu.</p></div></div>
+          <div class="card"><form id="search-form" class="search-bar"><label>Pojam za pretragu<input name="q" type="search" maxlength="200" placeholder="Klijent, vozilo, registracija ili artikal"></label><button class="button primary">Pretraži</button></form><div id="search-results"></div></div>
         </section>
         <section id="razdoblje" class="page" hidden>
           <div class="page-heading"><div><p class="eyebrow">ARHIVA</p><h1>Ispisi po datumu</h1><p>Pregledajte sve ispise u odabranom vremenskom razdoblju.</p></div></div>
@@ -82,6 +82,8 @@
       <label>Tvrtka <small>(neobvezno)</small><input name="company" maxlength="200"></label>
       <div class="form-grid"><label>Telefon <span>*</span><input name="phone" type="tel" required maxlength="100"></label><label>Adresa <span>*</span><input name="address" required maxlength="300"></label></div>
       <label>Napomena <small>(neobvezno)</small><textarea name="note" rows="3" maxlength="2000" placeholder="Napomena o klijentu"></textarea></label>
+      <div class="section-title"><div><h3>Vozila</h3><p>Dodajte vozila klijenta, ako ih ima.</p></div><button id="add-vehicle" type="button" class="button secondary">＋ Dodaj vozilo</button></div>
+      <div id="client-vehicles"></div>
       <div class="form-actions"><button type="button" class="button secondary" data-close="client-dialog">Odustani</button><button class="button primary">Spremi klijenta</button></div>
     </form>
   </dialog>
