@@ -318,6 +318,17 @@ function showRecordClient(id) {
   $('#entity-detail-dialog').showModal();
 }
 
+function recordArticleDetails(item, owner) {
+  const article = state.articles.find((entry) => entry._id === item.articleId && entry.owner === owner);
+  const recordedOe = serialText(item.oeNumbers || []) || '';
+  const currentOe = serialText(article?.oeNumbers || []) || '';
+  return `<strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.manufacturer)} · ${escapeHtml(item.model)}</small>
+    <small>Serijski brojevi: ${escapeHtml(serialText(item.serialNumber) || '—')}</small>
+    <small>OE brojevi na ispisu: ${escapeHtml(recordedOe || '—')}</small>
+    ${currentOe && currentOe !== recordedOe ? `<small>Trenutačni OE brojevi: ${escapeHtml(currentOe)}</small>` : ''}
+    <small class="article-note">Napomena artikla: ${escapeHtml(item.note || '—')}</small>`;
+}
+
 function showRecord(record) {
   state.records.set(record._id, record);
   $('#record-alert').hidden = true;
@@ -326,8 +337,8 @@ function showRecord(record) {
   const client = record.client;
   $('#record-detail').innerHTML = `<div class="document-head"><div><h2>eMechanic</h2><span>Evidencijski ispis</span></div><strong>${dateText(record.date)}</strong></div>
     <div class="document-meta"><div><strong>Klijent</strong><br><button type="button" class="detail-link no-print" data-record-client="${record._id}">${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</button><span class="print-only">${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</span>${client.company ? `<br>${escapeHtml(client.company)}` : ''}<br>${escapeHtml(client.address)}<br>${escapeHtml(client.phone)}</div><div><strong>Broj evidencije</strong><br>${escapeHtml(record._id)}<br><strong>Datum</strong><br>${dateText(record.date)}</div></div>
-    <div class="table-wrap"><table class="document-table"><thead><tr><th>Artikal</th><th>Serijski brojevi</th><th>OE brojevi</th><th>Napomena artikla</th><th>Količina</th><th>Cijena</th><th>Ukupno</th></tr></thead><tbody>${record.items.map((item) =>
-      `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.manufacturer)} · ${escapeHtml(item.model)}</small></td><td>${escapeHtml(serialText(item.serialNumber) || '—')}</td><td>${escapeHtml(serialText(item.oeNumbers || []) || '—')}</td><td class="article-note">${escapeHtml(item.note || '—')}</td><td>${item.quantity}</td><td>${priceText(item.price)}</td><td>${item.price == null ? '—' : money(item.quantity * item.price)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="table-wrap"><table class="document-table"><thead><tr><th>Artikal i podaci</th><th>Količina</th><th>Cijena</th><th>Ukupno</th></tr></thead><tbody>${record.items.map((item) =>
+      `<tr><td>${recordArticleDetails(item, record.owner)}</td><td>${item.quantity}</td><td>${priceText(item.price)}</td><td>${item.price == null ? '—' : money(item.quantity * item.price)}</td></tr>`).join('')}</tbody></table></div>
     <div class="total">Ukupno: ${total}</div>${record.note ? `<div class="document-note"><strong>Napomena:</strong><br>${escapeHtml(record.note)}</div>` : ''}
     <p class="document-disclaimer">Ovaj dokument služi za evidenciju i nije fiskalni račun.</p>`;
   $('#record-admin-actions').innerHTML = state.user?.role === 'admin'
@@ -588,7 +599,10 @@ $('#search-form').addEventListener('submit', (event) => {
 $('#date-search-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const params = new URLSearchParams(new FormData(event.currentTarget));
-  run(async () => renderResults($('#date-results'), await api(`/records?${params}`)));
+  run(async () => {
+    await refresh();
+    renderResults($('#date-results'), await api(`/records?${params}`));
+  });
 });
 
 showPage();
