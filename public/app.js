@@ -8,6 +8,7 @@ const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => (
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 const dateText = (date) => date.split('-').reverse().join('.');
+const vehicleServices = ['Veliki servis', 'Mali servis', 'Ulje i filteri', 'Ostali filteri', 'Kočnice naprijed', 'Kočnice nazad'];
 const ownerText = (owner) => state.user?.role === 'admin'
   ? `Korisnik: ${state.users.find((user) => user._id === owner)?.username || 'obrisani korisnik'}` : '';
 $('.footer-year').textContent = new Date().getFullYear();
@@ -56,30 +57,31 @@ function showPage() {
 
 function clientRows(clients) {
   return clients.map((client) => `<tr>
-    <td><strong>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</strong>${ownerText(client.owner) ? `<small>${escapeHtml(ownerText(client.owner))}</small>` : ''}${client.note ? `<small class="article-note">${escapeHtml(client.note)}</small>` : ''}</td><td>${escapeHtml(client.company || '—')}</td>
+    <td><button type="button" class="detail-link" data-view-client="${client._id}">${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</button>${ownerText(client.owner) ? `<small>${escapeHtml(ownerText(client.owner))}</small>` : ''}${client.note ? `<small class="article-note">${escapeHtml(client.note)}</small>` : ''}</td><td>${escapeHtml(client.company || '—')}</td>
     <td>${escapeHtml(client.phone)}</td><td>${escapeHtml(client.address)}</td>
     <td>${(client.vehicles || []).map((vehicle) => `${escapeHtml(vehicle.name)} <small>${escapeHtml([
       vehicle.registration, vehicle.vin ? `VIN: ${vehicle.vin}` : null,
       vehicle.powerKw != null ? `${vehicle.powerKw} kW` : null, vehicle.engineCc != null ? `${vehicle.engineCc} cm³` : null,
       vehicle.productionYear != null ? `Godina: ${vehicle.productionYear}` : null
     ].filter((value) => value != null).join(' · '))}</small>`).join('<br>') || '—'}</td>
-    <td><div class="actions"><button class="action" data-edit-client="${client._id}">Uredi</button><button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
+    <td><div class="actions"><button class="action" data-view-client="${client._id}">Detalji</button><button class="action" data-edit-client="${client._id}">Uredi</button><button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
   </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema klijenata za prikaz.</td></tr>';
 }
 
 function renderClients() {
   const query = $('#client-filter').value.trim().toLocaleLowerCase('hr');
   const clients = state.clients.filter((client) => [client.firstName, client.lastName, client.company, client.phone, client.address, client.note,
-    ...(client.vehicles || []).flatMap((vehicle) => [vehicle.name, vehicle.registration, vehicle.vin, vehicle.powerKw, vehicle.engineCc, vehicle.productionYear])].join(' ').toLocaleLowerCase('hr').includes(query));
+    ...(client.vehicles || []).flatMap((vehicle) => [vehicle.name, vehicle.registration, vehicle.vin, vehicle.powerKw, vehicle.engineCc, vehicle.productionYear,
+      ...(vehicle.serviceTypes || []), vehicle.serviceDate, vehicle.serviceDate ? dateText(vehicle.serviceDate) : ''])].join(' ').toLocaleLowerCase('hr').includes(query));
   $('#clients-list').innerHTML = clientRows(clients);
 }
 
 function articleRows(articles) {
   return articles.map((article) => `<tr class="${article.quantity === 0 ? 'out-of-stock' : ''}">
-    <td><strong>${escapeHtml(article.name)}</strong>${ownerText(article.owner) ? `<small>${escapeHtml(ownerText(article.owner))}</small>` : ''}${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(serialText(article.serialNumber))}</td><td>${escapeHtml(serialText(article.oeNumbers || []) || '—')}</td>
+    <td><button type="button" class="detail-link" data-view-article="${article._id}">${escapeHtml(article.name)}</button>${ownerText(article.owner) ? `<small>${escapeHtml(ownerText(article.owner))}</small>` : ''}${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(serialText(article.serialNumber))}</td><td>${escapeHtml(serialText(article.oeNumbers || []) || '—')}</td>
     <td>${escapeHtml(article.manufacturer)}<small>${escapeHtml(article.model)}</small></td>
     <td>${article.quantity === 0 ? '<span class="stock-empty">0 · Nema na zalihi</span>' : article.quantity}</td><td>${priceText(article.price)}</td>
-    <td><div class="actions"><button class="action" data-edit-article="${article._id}">Uredi</button><button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
+    <td><div class="actions"><button class="action" data-view-article="${article._id}">Detalji</button><button class="action" data-edit-article="${article._id}">Uredi</button><button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
   </tr>`).join('') || '<tr><td class="empty" colspan="7">Nema artikala za prikaz.</td></tr>';
 }
 
@@ -183,7 +185,9 @@ async function saveForm(form, kind) {
       vin: $('.vehicle-vin', row).value,
       powerKw: $('.vehicle-power', row).value === '' ? null : Number($('.vehicle-power', row).value),
       engineCc: $('.vehicle-cc', row).value === '' ? null : Number($('.vehicle-cc', row).value),
-      productionYear: $('.vehicle-year', row).value === '' ? null : Number($('.vehicle-year', row).value)
+      productionYear: $('.vehicle-year', row).value === '' ? null : Number($('.vehicle-year', row).value),
+      serviceTypes: $$('.vehicle-service:checked', row).map((checkbox) => checkbox.value),
+      serviceDate: $('.vehicle-service-date', row).value
     }));
   }
   await api(`/${kind}s${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) });
@@ -202,13 +206,16 @@ function addVehicle(vehicle = {}) {
   }
   const row = document.createElement('div');
   row.className = 'vehicle-row';
-  row.innerHTML = '<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><label>Snaga (kW) <small>(neobvezno)</small><input class="vehicle-power" type="number" min="0" step="any"></label><label>Obujam (cm³) <small>(neobvezno)</small><input class="vehicle-cc" type="number" min="0" step="1"></label><label>Godina proizvodnje <small>(neobvezno)</small><input class="vehicle-year" type="number" min="1" max="9999" step="1"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>';
+  row.innerHTML = `<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><label>Snaga (kW) <small>(neobvezno)</small><input class="vehicle-power" type="number" min="0" step="any"></label><label>Obujam (cm³) <small>(neobvezno)</small><input class="vehicle-cc" type="number" min="0" step="1"></label><label>Godina proizvodnje <small>(neobvezno)</small><input class="vehicle-year" type="number" min="1" max="9999" step="1"></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>
+    <fieldset class="vehicle-services"><legend>Servisi i radovi</legend><div class="service-options">${vehicleServices.map((service) => `<label><input type="checkbox" class="vehicle-service" value="${escapeHtml(service)}">${escapeHtml(service)}</label>`).join('')}</div><label>Datum servisa <small>(neobvezno)</small><input class="vehicle-service-date" type="date"></label></fieldset>`;
   $('.vehicle-name', row).value = vehicle.name || '';
   $('.vehicle-registration', row).value = vehicle.registration || '';
   $('.vehicle-vin', row).value = vehicle.vin || '';
   $('.vehicle-power', row).value = vehicle.powerKw ?? '';
   $('.vehicle-cc', row).value = vehicle.engineCc ?? '';
   $('.vehicle-year', row).value = vehicle.productionYear ?? '';
+  $$('.vehicle-service', row).forEach((checkbox) => { checkbox.checked = (vehicle.serviceTypes || []).includes(checkbox.value); });
+  $('.vehicle-service-date', row).value = vehicle.serviceDate || '';
   $('#client-vehicles').append(row);
 }
 
@@ -218,6 +225,43 @@ function addItem() {
   row.innerHTML = '<label>Artikal <span>*</span><select class="item-article" required></select><small class="availability"></small></label><label>Količina <span>*</span><input class="item-quantity" type="number" min="1" step="1" value="1" required></label><button class="remove-item" type="button" aria-label="Ukloni stavku">×</button>';
   $('#record-items').append(row);
   updateSelects();
+}
+
+function detailField(label, value) {
+  return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value == null || value === '' ? '—' : value)}</dd></div>`;
+}
+
+function showEntityDetails(kind, id) {
+  const entry = (kind === 'client' ? state.clients : state.articles).find((item) => item._id === id);
+  if (!entry) return notice('Podaci nisu pronađeni. Ponovno učitajte stranicu.', true);
+  const edit = $('#entity-detail-edit');
+  delete edit.dataset.editClient;
+  delete edit.dataset.editArticle;
+  edit.dataset[kind === 'client' ? 'editClient' : 'editArticle'] = id;
+  $('#entity-detail-title').textContent = kind === 'client' ? 'Detalji klijenta' : 'Detalji artikla';
+  if (kind === 'client') {
+    $('#entity-detail').innerHTML = `<dl class="detail-grid">
+      ${detailField('Ime i prezime', `${entry.firstName} ${entry.lastName}`)}
+      ${detailField('Tvrtka', entry.company)}${detailField('Telefon', entry.phone)}${detailField('Adresa', entry.address)}
+      ${state.user.role === 'admin' ? detailField('Vlasnik', ownerText(entry.owner).replace('Korisnik: ', '')) : ''}
+      ${detailField('Napomena', entry.note)}</dl>
+      <h3 class="detail-section-title">Vozila</h3>${(entry.vehicles || []).map((vehicle) => `<section class="detail-vehicle">
+        <h3>${escapeHtml(vehicle.name)}</h3><dl class="detail-grid">
+        ${detailField('Registracija', vehicle.registration)}${detailField('VIN', vehicle.vin)}
+        ${detailField('Snaga', vehicle.powerKw == null ? null : `${vehicle.powerKw} kW`)}
+        ${detailField('Obujam motora', vehicle.engineCc == null ? null : `${vehicle.engineCc} cm³`)}
+        ${detailField('Godina proizvodnje', vehicle.productionYear)}
+        ${detailField('Servisi i radovi', (vehicle.serviceTypes || []).join(', '))}
+        ${detailField('Datum servisa', vehicle.serviceDate ? dateText(vehicle.serviceDate) : '')}</dl></section>`).join('') || '<p class="detail-empty">Nema vozila.</p>'}`;
+  } else {
+    $('#entity-detail').innerHTML = `<dl class="detail-grid">
+      ${detailField('Naziv', entry.name)}${detailField('Serijski brojevi', serialText(entry.serialNumber))}
+      ${detailField('OE brojevi', serialText(entry.oeNumbers || []))}${detailField('Proizvođač', entry.manufacturer)}
+      ${detailField('Model', entry.model)}${detailField('Količina', entry.quantity)}
+      ${detailField('Cijena', priceText(entry.price))}${state.user.role === 'admin' ? detailField('Vlasnik', ownerText(entry.owner).replace('Korisnik: ', '')) : ''}
+      ${detailField('Napomena', entry.note)}</dl>`;
+  }
+  $('#entity-detail-dialog').showModal();
 }
 
 function showRecord(record) {
@@ -321,8 +365,12 @@ document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.close) document.getElementById(button.dataset.close).close();
-  if (button.dataset.editClient) openForm('client', button.dataset.editClient);
-  if (button.dataset.editArticle) openForm('article', button.dataset.editArticle);
+  if (button.dataset.viewClient) showEntityDetails('client', button.dataset.viewClient);
+  if (button.dataset.viewArticle) showEntityDetails('article', button.dataset.viewArticle);
+  if (button.dataset.editClient || button.dataset.editArticle) {
+    if ($('#entity-detail-dialog').open) $('#entity-detail-dialog').close();
+    openForm(button.dataset.editClient ? 'client' : 'article', button.dataset.editClient || button.dataset.editArticle);
+  }
   if (button.dataset.viewRecord) showRecord(state.records.get(button.dataset.viewRecord));
   if (button.dataset.editRecord) run(() => editRecord(state.records.get(button.dataset.editRecord)));
   if (button.dataset.deleteRecord) {

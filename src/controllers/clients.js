@@ -1,7 +1,8 @@
 const Client = require('../models/Client');
-const { httpError } = require('../utils/validation');
+const { httpError, isDate } = require('../utils/validation');
 const { normalizeVin } = require('../utils/clientVins');
 const { ownerScope, creationOwner } = require('../utils/ownership');
+const { vehicleServices } = require('../utils/vehicleServices');
 
 const fields = ['firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles'];
 const vehicleDetailFields = ['powerKw', 'engineCc', 'productionYear'];
@@ -18,6 +19,14 @@ const dataFrom = (body) => {
           (vehicle.engineCc != null && (!Number.isSafeInteger(vehicle.engineCc) || vehicle.engineCc < 0)) ||
           (vehicle.productionYear != null && (!Number.isSafeInteger(vehicle.productionYear) || vehicle.productionYear < 1 || vehicle.productionYear > 9999))) {
         throw httpError(400, 'Unesite valjanu snagu, obujam motora i godinu proizvodnje.');
+      }
+      if (vehicle.serviceTypes !== undefined && (!Array.isArray(vehicle.serviceTypes) ||
+          vehicle.serviceTypes.some((type) => !vehicleServices.includes(type)) ||
+          new Set(vehicle.serviceTypes).size !== vehicle.serviceTypes.length)) {
+        throw httpError(400, 'Odaberite valjane vrste servisa bez ponavljanja.');
+      }
+      if (vehicle.serviceDate !== undefined && vehicle.serviceDate !== '' && !isDate(vehicle.serviceDate)) {
+        throw httpError(400, 'Datum servisa nije valjan.');
       }
     }
     const vins = body.vehicles.map((vehicle) => normalizeVin(vehicle.vin));
@@ -46,6 +55,10 @@ exports.update = async (req, res) => {
   if (data.vehicles?.some((vehicle) => vehicleDetailFields.some((field) => !Object.hasOwn(vehicle, field))) &&
       client.vehicles.some((vehicle) => vehicleDetailFields.some((field) => vehicle[field] != null))) {
     throw httpError(409, 'Ponovno učitajte stranicu prije spremanja podataka o vozilima.');
+  }
+  if (data.vehicles?.some((vehicle) => !Object.hasOwn(vehicle, 'serviceTypes') || !Object.hasOwn(vehicle, 'serviceDate')) &&
+      client.vehicles.some((vehicle) => vehicle.serviceTypes?.length || vehicle.serviceDate)) {
+    throw httpError(409, 'Ponovno učitajte stranicu prije spremanja podataka o servisima.');
   }
   client.set(data);
   await client.save();

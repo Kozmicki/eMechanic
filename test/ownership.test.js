@@ -32,7 +32,7 @@ test('korisničke evidencije i zalihe ostaju odvojene', { skip: !process.env.TES
     const secondCookie = (await request('/auth/login', 'POST', { username: 'drugi', password: 'test-user-password' })).cookie;
     const clientData = {
       firstName: 'Klijent', lastName: 'Test', phone: '123', address: 'Adresa',
-      vehicles: [{ name: 'Auto', registration: 'ZG-TEST', vin: 'ISTI-VIN' }]
+      vehicles: [{ name: 'Auto', registration: 'ZG-TEST', vin: 'ISTI-VIN', serviceTypes: ['Ostali filteri'], serviceDate: '2024-01-03' }]
     };
     const articleData = { serialNumber: 'ISTI-SERIJSKI', name: 'Isti artikal', manufacturer: 'Test', model: 'A', quantity: 5, price: 2 };
     const clientA = await request('/clients', 'POST', clientData, firstCookie);
@@ -67,6 +67,9 @@ test('korisničke evidencije i zalihe ostaju odvojene', { skip: !process.env.TES
     const found = (await request('/search?q=ISTI-VIN', 'GET', undefined, firstCookie)).body;
     assert.deepEqual(found.clients.map((item) => item._id), [clientA.body._id]);
     assert.deepEqual(found.records.map((item) => item._id), [recordA.body._id]);
+    const serviceFound = (await request(`/search?q=${encodeURIComponent('Ostali filteri')}`, 'GET', undefined, secondCookie)).body;
+    assert.deepEqual(serviceFound.clients.map((item) => item._id), [clientB.body._id]);
+    assert.deepEqual(serviceFound.records.map((item) => item._id), [recordB.body._id]);
     assert.equal((await request(`/records/${recordB.body._id}`, 'DELETE', { __v: recordB.body.__v }, firstCookie)).status, 403);
     assert.equal((await request('/records', 'GET', undefined, admin)).body.length, 2);
     assert.equal((await request('/clients', 'GET', undefined, admin)).body.length, 2);

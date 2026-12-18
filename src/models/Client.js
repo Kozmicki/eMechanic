@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const { isDate } = require('../utils/validation');
+const { vehicleServices } = require('../utils/vehicleServices');
 
 const vehicleSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 150 },
@@ -6,7 +8,9 @@ const vehicleSchema = new mongoose.Schema({
   vin: { type: String, required: true, trim: true, uppercase: true, maxlength: 100 },
   powerKw: { type: Number, min: 0, default: null, validate: (value) => value === null || Number.isFinite(value) },
   engineCc: { type: Number, min: 0, default: null, validate: (value) => value === null || Number.isSafeInteger(value) },
-  productionYear: { type: Number, min: 1, max: 9999, default: null, validate: (value) => value === null || Number.isSafeInteger(value) }
+  productionYear: { type: Number, min: 1, max: 9999, default: null, validate: (value) => value === null || Number.isSafeInteger(value) },
+  serviceTypes: { type: [{ type: String, enum: vehicleServices }], default: [], validate: (values) => Array.isArray(values) && new Set(values).size === values.length },
+  serviceDate: { type: String, default: '', validate: (value) => value === '' || isDate(value) }
 }, { _id: false });
 
 const clientSchema = new mongoose.Schema({

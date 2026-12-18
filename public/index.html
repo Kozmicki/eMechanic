@@ -101,6 +101,13 @@
       <div class="form-actions"><button type="button" class="button secondary" data-close="article-dialog">Odustani</button><button class="button primary">Spremi artikal</button></div>
     </form>
   </dialog>
+  <dialog id="entity-detail-dialog" aria-labelledby="entity-detail-title">
+    <div class="dialog-body">
+      <div class="dialog-heading"><div><p class="eyebrow">PREGLED</p><h2 id="entity-detail-title"></h2></div><button type="button" class="close" data-close="entity-detail-dialog" aria-label="Zatvori">×</button></div>
+      <div id="entity-detail"></div>
+      <div class="form-actions"><button type="button" class="button secondary" data-close="entity-detail-dialog">Zatvori</button><button type="button" id="entity-detail-edit" class="button primary">Uredi</button></div>
+    </div>
+  </dialog>
   <dialog id="record-dialog" class="record-dialog">
     <div class="dialog-body"><div class="dialog-heading no-print"><div><p class="eyebrow">PREGLED</p><h2>Detalji ispisa</h2></div><button type="button" class="close" data-close="record-dialog" aria-label="Zatvori">×</button></div><p id="record-alert" class="form-error no-print" role="status" hidden></p><div id="record-detail"></div><div class="form-actions no-print"><span id="record-admin-actions"></span><button type="button" class="button secondary" data-close="record-dialog">Zatvori</button><button type="button" id="print-record" class="button primary">Ispiši / Spremi PDF</button></div></div>
   </dialog>

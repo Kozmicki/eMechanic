@@ -29,8 +29,11 @@ function numericValue(query) {
 
 function clientFilter(query) {
   const filter = textFilters(query, [
-    'firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles.name', 'vehicles.registration', 'vehicles.vin'
+    'firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles.name', 'vehicles.registration', 'vehicles.vin',
+    'vehicles.serviceTypes', 'vehicles.serviceDate'
   ], 'firstName', 'lastName');
+  const date = query.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})\.?$/);
+  if (date) filter.$or.push({ 'vehicles.serviceDate': `${date[3]}-${date[2].padStart(2, '0')}-${date[1].padStart(2, '0')}` });
   const number = numericValue(query);
   if (query && number !== null) filter.$or.push({ 'vehicles.powerKw': number }, { 'vehicles.engineCc': number }, { 'vehicles.productionYear': number });
   return filter;
@@ -46,7 +49,7 @@ function articleFilter(query) {
 function recordFilter(query, clientIds = [], articleIds = []) {
   const filter = textFilters(query, [
     'client.firstName', 'client.lastName', 'client.company', 'client.phone', 'client.address', 'client.note',
-    'client.vehicles.name', 'client.vehicles.registration', 'client.vehicles.vin',
+    'client.vehicles.name', 'client.vehicles.registration', 'client.vehicles.vin', 'client.vehicles.serviceTypes', 'client.vehicles.serviceDate',
     'items.name', 'items.serialNumber', 'items.oeNumbers', 'items.manufacturer', 'items.model', 'items.note',
     'date', 'note'
   ], 'client.firstName', 'client.lastName');
@@ -61,7 +64,10 @@ function recordFilter(query, clientIds = [], articleIds = []) {
     ] }, regex: escapeRegex(query), options: 'i'
   } } });
   const date = query.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})\.?$/);
-  if (date) filter.$or.push({ date: `${date[3]}-${date[2].padStart(2, '0')}-${date[1].padStart(2, '0')}` });
+  if (date) {
+    const isoDate = `${date[3]}-${date[2].padStart(2, '0')}-${date[1].padStart(2, '0')}`;
+    filter.$or.push({ date: isoDate }, { 'client.vehicles.serviceDate': isoDate });
+  }
   const number = numericValue(query);
   if (number !== null) {
     filter.$or.push({ 'client.vehicles.powerKw': number }, { 'client.vehicles.engineCc': number },
