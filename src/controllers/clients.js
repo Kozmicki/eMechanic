@@ -27,13 +27,6 @@ const dataFrom = (body) => {
       if (vehicle.serviceDate !== undefined && vehicle.serviceDate !== '' && !isDate(vehicle.serviceDate)) {
         throw httpError(400, 'Datum servisa nije valjan.');
       }
-      const otherServices = vehicle.serviceTypes?.some((type) => !Object.values(detailedServices).includes(type));
-      if (otherServices && !vehicle.serviceDate) {
-        throw httpError(400, 'Unesite datum za ostale odabrane servise i radove.');
-      }
-      if (vehicle.serviceDate && !otherServices) {
-        throw httpError(400, 'Za zajednički datum odaberite barem jedan drugi servis ili rad.');
-      }
       for (const [field, type] of Object.entries(detailedServices)) {
         const detail = vehicle[field];
         if (vehicle.serviceTypes?.includes(type)) {
@@ -59,7 +52,11 @@ exports.list = async (req, res) => {
 };
 
 exports.create = async (req, res) => {
-  const client = await Client.create({ ...dataFrom(req.body || {}), owner: await creationOwner(req) });
+  const data = dataFrom(req.body || {});
+  if (data.vehicles?.some((vehicle) => vehicle.serviceDate)) {
+    throw httpError(400, 'Zajednički datum više se ne unosi; unesite datum za svaki rad.');
+  }
+  const client = await Client.create({ ...data, owner: await creationOwner(req) });
   res.status(201).json(client);
 };
 
@@ -72,6 +69,13 @@ exports.update = async (req, res) => {
   const data = dataFrom(req.body || {});
   if (!Object.hasOwn(req.body || {}, 'note')) delete data.note;
   if (!Object.hasOwn(req.body || {}, 'vehicles')) delete data.vehicles;
+  for (const vehicle of data.vehicles || []) {
+    const previous = client.vehicles.find((entry) => typeof entry.vin === 'string' && normalizeVin(entry.vin) === vehicle.vin);
+    if ((previous?.serviceDate || '') !== (vehicle.serviceDate || '') &&
+        (previous || !client.vehicles.some((entry) => entry.serviceDate && entry.serviceDate === vehicle.serviceDate))) {
+      throw httpError(400, 'Ranije spremljeni zajednički datum nije moguće mijenjati.');
+    }
+  }
   if (data.vehicles?.some((vehicle) => !Object.hasOwn(vehicle, 'serviceTypes') || !Object.hasOwn(vehicle, 'serviceDate')) &&
       client.vehicles.some((vehicle) => vehicle.serviceTypes?.length || vehicle.serviceDate)) {
     throw httpError(409, 'Ponovno učitajte stranicu prije spremanja podataka o servisima.');

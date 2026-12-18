@@ -17,7 +17,11 @@ const vehicleSchema = new mongoose.Schema({
   serviceTypes: { type: [{ type: String, enum: vehicleServices }], default: [], validate: (values) => Array.isArray(values) && new Set(values).size === values.length },
   serviceDate: { type: String, default: '', validate: (value) => value === '' || isDate(value) },
   majorService: { type: serviceDetailsSchema, default: null },
-  minorService: { type: serviceDetailsSchema, default: null }
+  minorService: { type: serviceDetailsSchema, default: null },
+  oilAndFilters: { type: serviceDetailsSchema, default: null },
+  otherFilters: { type: serviceDetailsSchema, default: null },
+  frontBrakes: { type: serviceDetailsSchema, default: null },
+  rearBrakes: { type: serviceDetailsSchema, default: null }
 }, { _id: false });
 
 const clientSchema = new mongoose.Schema({

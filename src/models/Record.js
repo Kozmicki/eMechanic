@@ -8,7 +8,9 @@ const clientSnapshot = new mongoose.Schema({
   address: String,
   note: String,
   vehicles: [{ _id: false, name: String, registration: String, vin: String, powerKw: Number, engineCc: Number, productionYear: Number, serviceTypes: [String], serviceDate: String,
-    majorService: { _id: false, kilometers: Number, date: String }, minorService: { _id: false, kilometers: Number, date: String } }]
+    majorService: { _id: false, kilometers: Number, date: String }, minorService: { _id: false, kilometers: Number, date: String },
+    oilAndFilters: { _id: false, kilometers: Number, date: String }, otherFilters: { _id: false, kilometers: Number, date: String },
+    frontBrakes: { _id: false, kilometers: Number, date: String }, rearBrakes: { _id: false, kilometers: Number, date: String } }]
 }, { _id: false });
 
 const itemSnapshot = new mongoose.Schema({

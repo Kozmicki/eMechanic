@@ -8,8 +8,11 @@ const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => (
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 const dateText = (date) => date.split('-').reverse().join('.');
-const vehicleServices = ['Veliki servis', 'Mali servis', 'Ulje i filteri', 'Ostali filteri', 'Kočnice naprijed', 'Kočnice nazad'];
-const detailedServices = { majorService: 'Veliki servis', minorService: 'Mali servis' };
+const detailedServices = {
+  majorService: 'Veliki servis', minorService: 'Mali servis', oilAndFilters: 'Ulje i filteri',
+  otherFilters: 'Ostali filteri', frontBrakes: 'Kočnice naprijed', rearBrakes: 'Kočnice nazad'
+};
+const vehicleServices = Object.values(detailedServices);
 const ownerText = (owner) => state.user?.role === 'admin'
   ? `Korisnik: ${state.users.find((user) => user._id === owner)?.username || 'obrisani korisnik'}` : '';
 const transferButton = (type, id, style = 'action') => state.user?.role === 'admin'
@@ -191,7 +194,7 @@ async function saveForm(form, kind) {
       engineCc: $('.vehicle-cc', row).value === '' ? null : Number($('.vehicle-cc', row).value),
       productionYear: $('.vehicle-year', row).value === '' ? null : Number($('.vehicle-year', row).value),
       serviceTypes: $$('.vehicle-service:checked', row).map((checkbox) => checkbox.value),
-      serviceDate: $('.vehicle-service-date', row).value,
+      serviceDate: row.dataset.legacyServiceDate || '',
       ...Object.fromEntries(Object.keys(detailedServices).map((field) => {
         const group = $(`[data-service-detail="${field}"]`, row);
         const kilometers = $('.service-kilometers', group).value;
@@ -217,8 +220,7 @@ function addVehicle(vehicle = {}) {
   row.className = 'vehicle-row';
   row.innerHTML = `<label>Naziv vozila <span>*</span><input class="vehicle-name" required maxlength="150"></label><label>Registracija <span>*</span><input class="vehicle-registration" required maxlength="40"></label><label>VIN broj <span>*</span><input class="vehicle-vin" required maxlength="100"></label><label>Snaga (kW) <span>*</span><input class="vehicle-power" type="number" min="0" step="any" required></label><label>Obujam (cm³) <span>*</span><input class="vehicle-cc" type="number" min="0" step="1" required></label><label>Godina proizvodnje <span>*</span><input class="vehicle-year" type="number" min="1" max="9999" step="1" required></label><button class="remove-vehicle remove-item" type="button" aria-label="Ukloni vozilo">×</button>
     <fieldset class="vehicle-services"><legend>Servisi i radovi</legend><div class="service-options">${vehicleServices.map((service) => `<label><input type="checkbox" class="vehicle-service" value="${escapeHtml(service)}">${escapeHtml(service)}</label>`).join('')}</div>
-    ${Object.entries(detailedServices).map(([field, label]) => `<div class="service-detail form-grid" data-service-detail="${field}" hidden><label>${label} - kilometri <span>*</span><input class="service-kilometers" type="number" min="0" max="9007199254740991" step="1"></label><label>${label} - datum <span>*</span><input class="service-date" type="date"></label></div>`).join('')}
-    <label>Datum ostalih radova <small>(obvezno uz ostale odabrane radove)</small><input class="vehicle-service-date" type="date"></label></fieldset>`;
+    ${Object.entries(detailedServices).map(([field, label]) => `<div class="service-detail form-grid" data-service-detail="${field}" hidden><label>${label} - kilometri <span>*</span><input class="service-kilometers" type="number" min="0" max="9007199254740991" step="1"></label><label>${label} - datum <span>*</span><input class="service-date" type="date"></label></div>`).join('')}</fieldset>`;
   $('.vehicle-name', row).value = vehicle.name || '';
   $('.vehicle-registration', row).value = vehicle.registration || '';
   $('.vehicle-vin', row).value = vehicle.vin || '';
@@ -226,17 +228,12 @@ function addVehicle(vehicle = {}) {
   $('.vehicle-cc', row).value = vehicle.engineCc ?? '';
   $('.vehicle-year', row).value = vehicle.productionYear ?? '';
   $$('.vehicle-service', row).forEach((checkbox) => { checkbox.checked = (vehicle.serviceTypes || []).includes(checkbox.value); });
-  const serviceDate = $('.vehicle-service-date', row);
-  serviceDate.value = vehicle.serviceDate || '';
+  row.dataset.legacyServiceDate = vehicle.serviceDate || '';
   for (const [field, type] of Object.entries(detailedServices)) {
     const group = $(`[data-service-detail="${field}"]`, row);
     $('.service-kilometers', group).value = vehicle[field]?.kilometers ?? '';
     $('.service-date', group).value = vehicle[field]?.date || ((vehicle.serviceTypes || []).includes(type) ? vehicle.serviceDate || '' : '');
   }
-  serviceDate.addEventListener('invalid', () => {
-    if (serviceDate.validity.valueMissing) serviceDate.setCustomValidity('Unesite datum za ostale odabrane servise i radove.');
-  });
-  serviceDate.addEventListener('input', () => serviceDate.setCustomValidity(''));
   const updateServices = () => {
     const selected = $$('.vehicle-service:checked', row).map((checkbox) => checkbox.value);
     for (const [field, type] of Object.entries(detailedServices)) {
@@ -247,12 +244,6 @@ function addVehicle(vehicle = {}) {
         input.required = !group.hidden;
         if (group.hidden) input.value = '';
       });
-    }
-    serviceDate.disabled = !selected.some((type) => !Object.values(detailedServices).includes(type));
-    serviceDate.required = !serviceDate.disabled;
-    if (serviceDate.disabled) {
-      serviceDate.value = '';
-      serviceDate.setCustomValidity('');
     }
   };
   updateServices();
@@ -295,7 +286,7 @@ function showEntityDetails(kind, id) {
         ${detailField('Obujam motora', vehicle.engineCc == null ? null : `${vehicle.engineCc} cm³`)}
         ${detailField('Godina proizvodnje', vehicle.productionYear)}
         ${detailField('Servisi i radovi', (vehicle.serviceTypes || []).join(', '))}
-        ${detailField('Datum ostalih radova / raniji datum', vehicle.serviceDate ? dateText(vehicle.serviceDate) : '')}
+        ${vehicle.serviceDate ? detailField('Ranije spremljeni zajednički datum', dateText(vehicle.serviceDate)) : ''}
         ${Object.entries(detailedServices).filter(([field]) => vehicle[field]).map(([field, label]) =>
           `${detailField(`${label} - kilometri`, vehicle[field].kilometers)}${detailField(`${label} - datum`, vehicle[field].date ? dateText(vehicle[field].date) : '')}`).join('')}</dl></section>`).join('') || '<p class="detail-empty">Nema vozila.</p>'}`;
   } else {

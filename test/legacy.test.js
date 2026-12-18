@@ -75,7 +75,7 @@ test('postojeći jedinstveni indeks štiti stare i nove serijske brojeve', { ski
     const oldService = await clients.insertOne({
       owner: admin._id, firstName: 'Stari', lastName: 'Servis', phone: '1', address: 'A',
       vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'OLD-SERVICE', powerKw: 70, engineCc: 1600, productionYear: 2011,
-        serviceTypes: ['Veliki servis'], serviceDate: '2022-05-01' }]
+        serviceTypes: ['Veliki servis', 'Ulje i filteri', 'Ostali filteri', 'Kočnice naprijed', 'Kočnice nazad'], serviceDate: '2022-05-01' }]
     });
     const untouchedService = await request(`/clients/${oldService.insertedId}`, 'PUT', {
       firstName: 'Stari', lastName: 'Servis', phone: '2', address: 'A'
@@ -85,10 +85,19 @@ test('postojeći jedinstveni indeks štiti stare i nove serijske brojeve', { ski
     const migratedService = await request(`/clients/${oldService.insertedId}`, 'PUT', {
       firstName: 'Stari', lastName: 'Servis', phone: '2', address: 'A',
       vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'OLD-SERVICE', powerKw: 70, engineCc: 1600, productionYear: 2011,
-        serviceTypes: ['Veliki servis'], serviceDate: '', majorService: { kilometers: 120000, date: '2022-05-01' }, minorService: null }]
+        serviceTypes: ['Veliki servis', 'Ulje i filteri', 'Ostali filteri', 'Kočnice naprijed', 'Kočnice nazad'],
+        serviceDate: '2022-05-01', majorService: { kilometers: 120000, date: '2022-05-01' }, minorService: null,
+        oilAndFilters: { kilometers: 120001, date: '2022-05-01' }, otherFilters: { kilometers: 120002, date: '2022-05-01' },
+        frontBrakes: { kilometers: 120003, date: '2022-05-01' }, rearBrakes: { kilometers: 120004, date: '2022-05-01' } }]
     });
     assert.equal(migratedService.status, 200);
     assert.deepEqual(migratedService.body.vehicles[0].majorService, { kilometers: 120000, date: '2022-05-01' });
+    assert.equal(migratedService.body.vehicles[0].serviceDate, '2022-05-01');
+    assert.equal(migratedService.body.vehicles[0].rearBrakes.kilometers, 120004);
+    assert.equal((await request(`/clients/${oldService.insertedId}`, 'PUT', {
+      firstName: 'Stari', lastName: 'Servis', phone: '2', address: 'A',
+      vehicles: [{ ...migratedService.body.vehicles[0], serviceDate: '' }]
+    })).status, 400);
     const missingVin = await request(`/clients/${oldClient.insertedId}`, 'PUT', {
       firstName: 'Stari', lastName: 'Klijent', phone: '1', address: 'A',
       vehicles: [{ name: 'Auto', registration: 'ZG', vin: 'VIN-STARI' }, { name: 'Bez VIN', registration: 'ST', vin: '' }]
