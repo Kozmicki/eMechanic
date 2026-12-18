@@ -23,6 +23,7 @@ const itemSnapshot = new mongoose.Schema({
 }, { _id: false });
 
 const recordSchema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   clientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Client' },
   client: { type: clientSnapshot, required: true },
   items: { type: [itemSnapshot], required: true },

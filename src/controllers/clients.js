@@ -1,6 +1,7 @@
 const Client = require('../models/Client');
 const { httpError } = require('../utils/validation');
 const { normalizeVin } = require('../utils/clientVins');
+const { ownerScope, creationOwner } = require('../utils/ownership');
 
 const fields = ['firstName', 'lastName', 'company', 'phone', 'address', 'note', 'vehicles'];
 const dataFrom = (body) => {
@@ -20,16 +21,16 @@ const dataFrom = (body) => {
 };
 
 exports.list = async (req, res) => {
-  res.json(await Client.find().sort({ lastName: 1, firstName: 1 }).lean());
+  res.json(await Client.find(ownerScope(req.user)).sort({ lastName: 1, firstName: 1 }).lean());
 };
 
 exports.create = async (req, res) => {
-  const client = await Client.create(dataFrom(req.body || {}));
+  const client = await Client.create({ ...dataFrom(req.body || {}), owner: await creationOwner(req) });
   res.status(201).json(client);
 };
 
 exports.update = async (req, res) => {
-  const client = await Client.findById(req.params.id);
+  const client = await Client.findOne({ _id: req.params.id, ...ownerScope(req.user) });
   if (!client) throw httpError(404, 'Klijent nije pronađen.');
   const data = dataFrom(req.body || {});
   if (!Object.hasOwn(req.body || {}, 'note')) delete data.note;
@@ -40,6 +41,6 @@ exports.update = async (req, res) => {
 };
 
 exports.remove = async (req, res) => {
-  if (!await Client.findByIdAndDelete(req.params.id)) throw httpError(404, 'Klijent nije pronađen.');
+  if (!await Client.findOneAndDelete({ _id: req.params.id, ...ownerScope(req.user) })) throw httpError(404, 'Klijent nije pronađen.');
   res.status(204).end();
 };

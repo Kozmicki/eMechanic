@@ -13,25 +13,38 @@ test('postojeći jedinstveni indeks štiti stare i nove serijske brojeve', { ski
     serialNumber: 'LEGACY', name: 'Stari artikal', manufacturer: 'Test', model: 'A', quantity: 1, price: 5, __v: 0
   });
   const Article = require('../src/models/Article');
-  await Article.init();
   const Client = require('../src/models/Client');
   const { prepareClientVinIndex } = require('../src/utils/clientVins');
+  const { prepareOwnership } = require('../src/utils/prepareOwnership');
+  const { bootstrapAdmin } = require('../src/utils/users');
+  const User = require('../src/models/User');
   const clients = mongoose.connection.db.collection('clients');
+  await clients.createIndex({ vinKeys: 1 }, { unique: true, partialFilterExpression: { vinKeys: { $type: 'string' } } });
   const oldClient = await clients.insertOne({
     firstName: 'Stari', lastName: 'Klijent', phone: '1', address: 'A',
     vehicles: [{ name: 'Auto', registration: 'ZG', vin: ' vin-stari ' }, { name: 'Bez VIN', registration: 'ST', vin: '' }]
   });
   await clients.insertOne({ firstName: 'Drugi', lastName: 'Klijent', phone: '2', address: 'B', vehicles: [{ name: 'Auto', registration: 'RI' }] });
+  const oldRecord = await mongoose.connection.db.collection('records').insertOne({
+    client: { firstName: 'Stari', lastName: 'Klijent' }, items: [{ name: 'Stari artikal', quantity: 1 }], date: '2024-01-01'
+  });
+  await bootstrapAdmin('admin', 'test-admin-password');
+  await prepareOwnership();
+  await prepareOwnership();
+  const admin = await User.findOne({ username: 'admin' }).lean();
+  assert.equal(String((await collection.findOne({ _id: old.insertedId })).owner), String(admin._id));
+  assert.equal(String((await clients.findOne({ _id: oldClient.insertedId })).owner), String(admin._id));
+  assert.equal(String((await mongoose.connection.db.collection('records').findOne({ _id: oldRecord.insertedId })).owner), String(admin._id));
+  assert.equal((await collection.indexes()).some((index) => index.name === 'serialNumber_1' || index.name === 'name_1'), false);
+  assert.equal((await clients.indexes()).some((index) => index.name === 'vinKeys_1'), false);
   await prepareClientVinIndex(Client);
   await prepareClientVinIndex(Client);
   assert.deepEqual((await clients.findOne({ _id: oldClient.insertedId })).vinKeys, ['VIN-STARI']);
   const duplicateClient = await clients.insertOne({
-    firstName: 'Treći', lastName: 'Klijent', phone: '3', address: 'C', vehicles: [{ name: 'Auto', registration: 'PU', vin: 'VIN-STARI' }]
+    owner: admin._id, firstName: 'Treći', lastName: 'Klijent', phone: '3', address: 'C', vehicles: [{ name: 'Auto', registration: 'PU', vin: 'VIN-STARI' }]
   });
   await assert.rejects(prepareClientVinIndex(Client), /isti VIN broj kod više klijenata/);
   await clients.deleteOne({ _id: duplicateClient.insertedId });
-  const { bootstrapAdmin } = require('../src/utils/users');
-  await bootstrapAdmin('admin', 'test-admin-password');
   const server = require('../src/app')({ sessionSecret: 'test-session-secret-with-at-least-32-characters' }).listen(0);
   try {
     await new Promise((resolve) => server.once('listening', resolve));

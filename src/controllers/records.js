@@ -5,6 +5,7 @@ const Record = require('../models/Record');
 const { isDate, httpError } = require('../utils/validation');
 const { searchTerm, clientFilter, articleFilter, recordFilter } = require('../utils/search');
 const { serialNumbersOf } = require('../utils/serialNumbers');
+const { ownerScope } = require('../utils/ownership');
 
 exports.list = async (req, res) => {
   const { from, to } = req.query;
@@ -15,10 +16,10 @@ exports.list = async (req, res) => {
   if (from && to && from > to) throw httpError(400, 'Početni datum mora biti prije završnog datuma.');
 
   const [clients, articles] = q ? await Promise.all([
-    Client.find(clientFilter(q)).select('_id').lean(),
-    Article.find(articleFilter(q)).select('_id').lean()
+    Client.find({ ...clientFilter(q), ...ownerScope(req.user) }).select('_id').lean(),
+    Article.find({ ...articleFilter(q), ...ownerScope(req.user) }).select('_id').lean()
   ]) : [[], []];
-  const filter = recordFilter(q, clients.map((client) => client._id), articles.map((article) => article._id));
+  const filter = { ...recordFilter(q, clients.map((client) => client._id), articles.map((article) => article._id)), ...ownerScope(req.user) };
   if (from || to) {
     filter.date = {};
     if (from) filter.date.$gte = from;
@@ -62,7 +63,7 @@ function previousQuantities(record) {
   return quantities;
 }
 
-async function changeStock(oldRecord, desired, session) {
+async function changeStock(oldRecord, desired, owner, session) {
   const previous = previousQuantities(oldRecord);
   const articleMap = new Map();
   const missingArticles = [];
@@ -71,17 +72,17 @@ async function changeStock(oldRecord, desired, session) {
     const delta = (desired.get(id) || 0) - (previous.get(id) || 0);
     let article;
     if (delta !== 0) {
-      const filter = { _id: id };
+      const filter = { _id: id, owner };
       if (delta > 0) filter.quantity = { $gte: delta };
       if (delta < 0) filter.quantity = { $lte: Number.MAX_SAFE_INTEGER + delta };
       article = await Article.findOneAndUpdate(filter, { $inc: { quantity: -delta, __v: 1 } }, {
         session, returnDocument: 'after'
       }).lean();
     } else {
-      article = await Article.findById(id).session(session).lean();
+      article = await Article.findOne({ _id: id, owner }).session(session).lean();
     }
     if (!article) {
-      const current = delta !== 0 ? await Article.findById(id).session(session).lean() : null;
+      const current = delta !== 0 ? await Article.findOne({ _id: id, owner }).session(session).lean() : null;
       if (current) {
         if (delta < 0) throw httpError(400, `Vraćanje količine artikla "${current.name}" premašilo bi najveću dopuštenu zalihu.`);
         throw httpError(400, `Ukupna količina artikla "${current.name}" ne smije biti veća od dostupne količine (${current.quantity + (previous.get(id) || 0)}).`);
@@ -117,17 +118,19 @@ function requireVersion(body) {
   return body.__v;
 }
 
-async function findEditable(id, version, session) {
-  const record = await Record.findById(id).session(session).lean();
+async function findEditable(id, version, user, session) {
+  const record = await Record.findOne({ _id: id, ...ownerScope(user) }).session(session).lean();
   if (!record) throw httpError(404, 'Ispis nije pronađen.');
   if (record.__v !== version) throw httpError(409, 'Ispis je u međuvremenu promijenjen. Ponovno pretražite ispise.');
   return record;
 }
 
-async function saveRecord(data, oldRecord, session) {
-  const client = await Client.findById(data.clientId).session(session).lean();
+async function saveRecord(data, oldRecord, user, session) {
+  const client = await Client.findOne({
+    _id: data.clientId, ...(oldRecord ? { owner: oldRecord.owner } : ownerScope(user))
+  }).session(session).lean();
   if (!client) throw httpError(404, 'Odabrani klijent više ne postoji.');
-  const { articleMap, missingArticles } = await changeStock(oldRecord, data.quantities, session);
+  const { articleMap, missingArticles } = await changeStock(oldRecord, data.quantities, client.owner, session);
   const snapshots = data.items.map((item) => {
     const previous = oldRecord?.items.find((entry) => String(entry.articleId) === item.articleId);
     const source = previous || articleMap.get(item.articleId);
@@ -139,6 +142,7 @@ async function saveRecord(data, oldRecord, session) {
   });
   const snapshot = oldRecord && String(oldRecord.clientId) === data.clientId ? oldRecord.client : client;
   const values = {
+    owner: client.owner,
     clientId: data.clientId,
     client: {
       firstName: snapshot.firstName, lastName: snapshot.lastName, company: snapshot.company,
@@ -151,7 +155,7 @@ async function saveRecord(data, oldRecord, session) {
     return { record, missingArticles };
   }
   const record = await Record.findOneAndUpdate(
-    { _id: oldRecord._id, __v: oldRecord.__v },
+    { _id: oldRecord._id, __v: oldRecord.__v, owner: oldRecord.owner },
     { $set: values, $inc: { __v: 1 } },
     { session, returnDocument: 'after', runValidators: true }
   );
@@ -161,7 +165,7 @@ async function saveRecord(data, oldRecord, session) {
 
 exports.create = async (req, res) => {
   const data = parseRecord(req.body);
-  const { record } = await transaction((session) => saveRecord(data, null, session));
+  const { record } = await transaction((session) => saveRecord(data, null, req.user, session));
   res.status(201).json(record);
 };
 
@@ -169,8 +173,8 @@ exports.update = async (req, res) => {
   const data = parseRecord(req.body);
   const version = requireVersion(req.body);
   const result = await transaction(async (session) => {
-    const oldRecord = await findEditable(req.params.id, version, session);
-    return saveRecord(data, oldRecord, session);
+    const oldRecord = await findEditable(req.params.id, version, req.user, session);
+    return saveRecord(data, oldRecord, req.user, session);
   });
   res.json(result);
 };
@@ -178,9 +182,9 @@ exports.update = async (req, res) => {
 exports.remove = async (req, res) => {
   const version = requireVersion(req.body);
   const result = await transaction(async (session) => {
-    const record = await findEditable(req.params.id, version, session);
-    const { missingArticles } = await changeStock(record, new Map(), session);
-    const deleted = await Record.findOneAndDelete({ _id: record._id, __v: version }, { session });
+    const record = await findEditable(req.params.id, version, req.user, session);
+    const { missingArticles } = await changeStock(record, new Map(), record.owner, session);
+    const deleted = await Record.findOneAndDelete({ _id: record._id, __v: version, owner: record.owner }, { session });
     if (!deleted) throw httpError(409, 'Ispis je u međuvremenu promijenjen. Ponovno pretražite ispise.');
     return { missingArticles };
   });

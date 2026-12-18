@@ -21,7 +21,7 @@ async function prepareClientVinIndex(Client) {
       const result = await Client.collection.updateOne(filter, { $set: { vinKeys: vins } });
       if (!result.matchedCount) throw new Error('Podaci vozila promijenjeni su tijekom pokretanja. Pokušajte ponovno.');
     } catch (error) {
-      if (error.code === 11000) throw new Error('Baza sadrži isti VIN broj kod više klijenata. Ispravite podatke prije pokretanja.');
+      if (error.code === 11000) throw new Error('Baza sadrži isti VIN broj kod više klijenata istog korisnika. Ispravite podatke prije pokretanja.');
       throw error;
     }
   }

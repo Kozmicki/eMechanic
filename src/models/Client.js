@@ -7,6 +7,7 @@ const vehicleSchema = new mongoose.Schema({
 }, { _id: false });
 
 const clientSchema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   firstName: { type: String, required: true, trim: true, maxlength: 100 },
   lastName: { type: String, required: true, trim: true, maxlength: 100 },
   company: { type: String, trim: true, maxlength: 200, default: '' },
@@ -17,6 +18,6 @@ const clientSchema = new mongoose.Schema({
   vinKeys: { type: [String], default: [], select: false }
 }, { timestamps: true });
 
-clientSchema.index({ vinKeys: 1 }, { unique: true, partialFilterExpression: { vinKeys: { $type: 'string' } } });
+clientSchema.index({ owner: 1, vinKeys: 1 }, { unique: true, partialFilterExpression: { vinKeys: { $type: 'string' } } });
 
 module.exports = mongoose.model('Client', clientSchema);

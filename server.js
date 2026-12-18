@@ -2,9 +2,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const createApp = require('./src/app');
 const { bootstrapAdmin } = require('./src/utils/users');
-const Article = require('./src/models/Article');
-const Client = require('./src/models/Client');
-const { prepareClientVinIndex } = require('./src/utils/clientVins');
+const { prepareOwnership } = require('./src/utils/prepareOwnership');
 
 async function start() {
   if (!process.env.MONGODB_URI) {
@@ -16,16 +14,15 @@ async function start() {
   const port = process.env.PORT || 3000;
   const host = process.env.HOST || '127.0.0.1';
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  await bootstrapAdmin(process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD);
   try {
-    await Article.init();
+    await prepareOwnership();
   } catch (error) {
     if (error.code === 11000) {
-      throw new Error('Baza sadrži artikle s istim nazivom ili serijskim brojem. Uklonite duplikate prije pokretanja aplikacije.');
+      throw new Error('Baza sadrži ponovljene jedinstvene podatke kod istog korisnika. Ispravite ih prije pokretanja.');
     }
-    await prepareClientVinIndex(Client);
     throw error;
   }
-  await bootstrapAdmin(process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD);
   const app = createApp({
     sessionSecret: process.env.SESSION_SECRET,
     cookieSecure: process.env.COOKIE_SECURE === 'true',

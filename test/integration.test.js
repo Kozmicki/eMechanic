@@ -6,15 +6,15 @@ const createApp = require('../src/app');
 const { bootstrapAdmin } = require('../src/utils/users');
 const Record = require('../src/models/Record');
 const Article = require('../src/models/Article');
-const Client = require('../src/models/Client');
-const { prepareClientVinIndex } = require('../src/utils/clientVins');
+const User = require('../src/models/User');
+const { prepareOwnership } = require('../src/utils/prepareOwnership');
 
 test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: !process.env.TEST_MONGODB_URI }, async () => {
   const dbName = `emechanic_test_${randomUUID().replaceAll('-', '')}`;
   await mongoose.connect(process.env.TEST_MONGODB_URI, { dbName, serverSelectionTimeoutMS: 5000 });
-  await Article.init();
-  await prepareClientVinIndex(Client);
   await bootstrapAdmin('admin', 'test-admin-password');
+  await prepareOwnership();
+  const adminUser = await User.findOne({ username: 'admin' }).lean();
   const server = createApp({ sessionSecret: 'test-session-secret-with-at-least-32-characters' }).listen(0);
   try {
     await new Promise((resolve) => server.once('listening', resolve));
@@ -140,7 +140,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
       serialNumber: 'NEG-CIJENA', name: 'Negativna cijena', manufacturer: 'Primjer', model: 'A', quantity: 1, price: -1
     })).status, 400);
     const legacyArticle = await Article.collection.insertOne({
-      serialNumber: 'STARI-BROJ', name: 'Stari artikal', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 5, __v: 0
+      owner: adminUser._id, serialNumber: 'STARI-BROJ', name: 'Stari artikal', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 5, __v: 0
     });
     assert.deepEqual((await request('/articles')).body.find((item) => item._id === String(legacyArticle.insertedId)).serialNumber, ['STARI-BROJ']);
     assert.equal((await request('/articles', 'POST', {
@@ -236,7 +236,7 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal(multiNameSearch.records.some((item) => item._id === multiNameRecord._id), true);
     assert.equal((await request(`/records/${multiNameRecord._id}`, 'DELETE', { __v: multiNameRecord.__v })).status, 200);
     const oldLinked = await Record.collection.insertOne({
-      clientId: new mongoose.Types.ObjectId(client._id), client: { firstName: 'Stari', lastName: 'Ispis' },
+      owner: adminUser._id, clientId: new mongoose.Types.ObjectId(client._id), client: { firstName: 'Stari', lastName: 'Ispis' },
       items: [{ articleId: new mongoose.Types.ObjectId(article._id), name: 'Stari filter', quantity: 1, price: 1 }], date: '2023-01-01'
     });
     for (const query of ['WVW12345678901234', 'OE-456']) {
@@ -306,12 +306,14 @@ test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: 
     assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 5);
 
     const legacy = await Record.collection.insertOne({
+      owner: adminUser._id,
       client: { firstName: 'Stari', lastName: 'Ispis' },
       items: [{ name: 'Za uređivanje', quantity: 2, price: 10 }], date: '2024-05-01', note: '', __v: 0
     });
     assert.equal((await request(`/records/${legacy.insertedId}`, 'DELETE', { __v: 0 })).status, 200);
     assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 5);
     const legacyForEdit = await Record.collection.insertOne({
+      owner: adminUser._id,
       client: { firstName: 'Stari', lastName: 'Ispis' },
       items: [{ name: 'Za uređivanje', quantity: 2, price: 10 }], date: '2024-05-01', note: '', __v: 0
     });

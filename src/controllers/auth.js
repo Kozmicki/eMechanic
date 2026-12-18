@@ -19,7 +19,7 @@ exports.login = async (req, res) => {
   res.json({ username: user.username, role: user.role });
 };
 
-exports.me = (req, res) => res.json({ username: req.user.username, role: req.user.role });
+exports.me = (req, res) => res.json({ _id: req.user._id, username: req.user.username, role: req.user.role });
 
 exports.logout = async (req, res) => {
   await new Promise((resolve, reject) => req.session.destroy((error) => error ? reject(error) : resolve()));

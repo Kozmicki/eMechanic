@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { validSerialNumbers } = require('../utils/serialNumbers');
 
 const articleSchema = new mongoose.Schema({
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   serialNumber: {
     type: [{ type: String, required: true, trim: true, maxlength: 100 }],
     required: true, default: undefined, validate: validSerialNumbers
@@ -18,7 +19,7 @@ const articleSchema = new mongoose.Schema({
   note: { type: String, trim: true, maxlength: 2000, default: '' }
 }, { timestamps: true });
 
-articleSchema.index({ serialNumber: 1 }, { unique: true, collation: { locale: 'hr', strength: 2 } });
-articleSchema.index({ name: 1 }, { unique: true, collation: { locale: 'hr', strength: 2 } });
+articleSchema.index({ owner: 1, serialNumber: 1 }, { unique: true, collation: { locale: 'hr', strength: 2 } });
+articleSchema.index({ owner: 1, name: 1 }, { unique: true, collation: { locale: 'hr', strength: 2 } });
 
 module.exports = mongoose.model('Article', articleSchema);

@@ -78,6 +78,7 @@
       <div class="dialog-heading"><div><p class="eyebrow">ADRESAR</p><h2 id="client-title">Novi klijent</h2></div><button type="button" class="close" data-close="client-dialog" aria-label="Zatvori">×</button></div>
       <p class="form-error" role="alert" hidden></p>
       <input type="hidden" name="id">
+      <label class="owner-choice" hidden>Korisnik <select name="owner" disabled></select></label>
       <div class="form-grid"><label>Ime <span>*</span><input name="firstName" required maxlength="100"></label><label>Prezime <span>*</span><input name="lastName" required maxlength="100"></label></div>
       <label>Tvrtka <small>(neobvezno)</small><input name="company" maxlength="200"></label>
       <div class="form-grid"><label>Telefon <span>*</span><input name="phone" type="tel" required maxlength="100"></label><label>Adresa <span>*</span><input name="address" required maxlength="300"></label></div>
@@ -93,6 +94,7 @@
       <p class="form-error" role="alert" hidden></p>
       <input type="hidden" name="id">
       <input type="hidden" name="__v">
+      <label class="owner-choice" hidden>Korisnik <select name="owner" disabled></select></label>
       <div class="form-grid"><label>Naziv <span>*</span><input name="name" required maxlength="200"></label><label>Serijski brojevi <span>*</span><input name="serialNumber" required maxlength="10099" placeholder="Odvojite brojeve zarezom"></label><label>Proizvođač <span>*</span><input name="manufacturer" required maxlength="200"></label><label>Model <span>*</span><input name="model" required maxlength="200"></label><label>Količina <span>*</span><input name="quantity" type="number" min="0" step="1" required></label><label>Cijena (€) <small>(neobvezno)</small><input name="price" type="number" min="0" step="0.01"></label></div>
       <label>OE brojevi <small>(neobvezno)</small><input name="oeNumbers" maxlength="10099" placeholder="Odvojite brojeve zarezom"></label>
       <label>Napomena <small>(neobvezno)</small><textarea name="note" rows="3" maxlength="2000" placeholder="Napomena o artiklu"></textarea></label>

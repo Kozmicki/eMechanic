@@ -31,11 +31,13 @@ U `.env` za ovaj primjer postavite `MONGODB_URI=mongodb://127.0.0.1:29071/emecha
 
 Prvi administrator stvara se samo ako u bazi nema korisnika; kasnije izmjene `ADMIN_USERNAME` ili `ADMIN_PASSWORD` u `.env` ne mijenjaju postojeći račun. Administrator u odjeljku **Administracija** može dodavati korisnike i administratore, mijenjati im lozinke i brisati obične korisnike. Administratorske račune nije moguće brisati iz sučelja. Promjena lozinke odjavljuje postojeće sesije tog korisnika.
 
+Svaki obični korisnik pristupa samo vlastitim klijentima, artiklima i ispisima. Administratori vide i uređuju sve evidencije, a pri dodavanju klijenta ili artikla mogu odabrati aktivnog korisnika. Ispis može sadržavati samo klijenta i artikle istog korisnika. Brisanjem korisnika njegovi podaci ostaju dostupni administratorima, označeni kao podaci obrisanog korisnika; ponovno stvaranje računa s istim imenom ne daje pristup tim podacima.
+
 ## Korištenje
 
 - U odjeljcima **Klijenti** i **Artikli** dodajte, uredite ili obrišite podatke.
-- Klijentu možete dodati više vozila s nazivom, registracijom i obveznim VIN brojem. VIN mora biti jedinstven među svim vozilima, neovisno o velikim i malim slovima i razmacima na početku ili kraju.
-- Artikal može imati više serijskih brojeva odvojenih zarezom. Svaki broj mora biti jedinstven među artiklima i unutar istog artikla, kao i naziv artikla, neovisno o velikim i malim slovima; proizvođač i model smiju se ponavljati. I kod klijenata i kod artikala možete upisati neobveznu napomenu.
+- Klijentu možete dodati više vozila s nazivom, registracijom i obveznim VIN brojem. VIN mora biti jedinstven među vozilima istog korisnika, neovisno o velikim i malim slovima i razmacima na početku ili kraju.
+- Artikal može imati više serijskih brojeva odvojenih zarezom. Svaki broj mora biti jedinstven među artiklima istog korisnika i unutar istog artikla, kao i naziv artikla, neovisno o velikim i malim slovima; proizvođač i model smiju se ponavljati. I kod klijenata i kod artikala možete upisati neobveznu napomenu.
 - Cijena artikla nije obvezna. Ako na ispisu nedostaje cijena neke stavke, ukupni iznos ne prikazuje se kao izračunat. Unesena cijena 0 razlikuje se od neunesene cijene.
 - Pod **Novi ispis** odaberite klijenta, datum i jednu ili više stavki; ispis možete pregledati, ispisati ili spremiti kao PDF putem preglednika.
 - **Pretraga** odvojeno prikazuje pronađene klijente, artikle i ispise prema njihovim podacima, uključujući vozila, registracije, VIN i OE brojeve, napomene, datum, količine i cijene. Ispisi se pronalaze i prema trenutačnim podacima povezanog klijenta ili artikla. **Ispisi po datumu** uključuju oba odabrana datuma.
@@ -46,9 +48,9 @@ Prvi administrator stvara se samo ako u bazi nema korisnika; kasnije izmjene `AD
 - Stariji ispisi koji nisu automatski smanjivali zalihe pri brisanju ne vraćaju količine. Pri njihovu uređivanju potrebno je ponovno odabrati klijenta i artikle; spremanjem se odabrane količine skidaju s trenutačne zalihe.
 - Cijene su prikazane u eurima. Ispis nije fiskalni račun.
 
-Ako u postojećoj bazi već postoje artikli s jednakim nazivom ili serijskim brojem, aplikacija se neće pokrenuti dok ih ručno ne uskladite. Podaci se ne brišu automatski.
+Ako u postojećoj bazi postoje artikli istog korisnika s jednakim nazivom ili serijskim brojem, aplikacija se neće pokrenuti dok ih ručno ne uskladite. Podaci se ne brišu automatski.
 
-Prije nadogradnje zaustavite sve starije instance aplikacije. Pri prvom pokretanju nove verzije priprema se indeks VIN brojeva postojećih vozila; za to je potreban pristup bazi s pravom izmjene i izrade indeksa. Ako u bazi postoje ponovljeni VIN brojevi, potrebno ih je ručno ispraviti prije pokretanja. Postojeća vozila bez VIN-a ostaju sačuvana, ali im pri uređivanju klijenta treba dodati VIN. Stariji ispisi ne sadrže podatke koji se tada nisu pohranjivali: oni se mogu pronaći prema VIN-u ili OE broju dok su povezani klijent ili artikal dostupni. Novi ispisi čuvaju te podatke u trenutku izrade.
+Prije nadogradnje napravite sigurnosnu kopiju baze i zaustavite sve starije instance aplikacije. Postojeći podaci bez vlasnika dodjeljuju se najstarijem administratorskom računu. Pri pokretanju se pripremaju indeksi po vlasniku i uklanjaju stari globalni indeksi; pristup bazi mora dopuštati izmjene te izradu i uklanjanje indeksa. Nemojte istodobno pokretati staru verziju niti se vraćati na nju nakon što različiti korisnici unesu iste jedinstvene podatke. Ako kod istog korisnika postoje ponovljeni VIN brojevi, potrebno ih je ručno ispraviti prije pokretanja. Postojeća vozila bez VIN-a ostaju sačuvana, ali im pri uređivanju klijenta treba dodati VIN. Stariji ispisi ne sadrže podatke koji se tada nisu pohranjivali: oni se mogu pronaći prema VIN-u ili OE broju dok su povezani klijent ili artikal dostupni. Novi ispisi čuvaju te podatke u trenutku izrade.
 
 ### OE brojevi i zamjenski dijelovi
 

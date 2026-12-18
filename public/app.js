@@ -8,6 +8,8 @@ const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => (
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 const dateText = (date) => date.split('-').reverse().join('.');
+const ownerText = (owner) => state.user?.role === 'admin'
+  ? `Korisnik: ${state.users.find((user) => user._id === owner)?.username || 'obrisani korisnik'}` : '';
 $('.footer-year').textContent = new Date().getFullYear();
 
 async function api(path, options = {}) {
@@ -54,7 +56,7 @@ function showPage() {
 
 function clientRows(clients) {
   return clients.map((client) => `<tr>
-    <td><strong>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</strong>${client.note ? `<small class="article-note">${escapeHtml(client.note)}</small>` : ''}</td><td>${escapeHtml(client.company || '—')}</td>
+    <td><strong>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</strong>${ownerText(client.owner) ? `<small>${escapeHtml(ownerText(client.owner))}</small>` : ''}${client.note ? `<small class="article-note">${escapeHtml(client.note)}</small>` : ''}</td><td>${escapeHtml(client.company || '—')}</td>
     <td>${escapeHtml(client.phone)}</td><td>${escapeHtml(client.address)}</td>
     <td>${(client.vehicles || []).map((vehicle) => `${escapeHtml(vehicle.name)} <small>${escapeHtml(vehicle.registration)}${vehicle.vin ? ` · VIN: ${escapeHtml(vehicle.vin)}` : ''}</small>`).join('<br>') || '—'}</td>
     <td><div class="actions"><button class="action" data-edit-client="${client._id}">Uredi</button><button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
@@ -70,7 +72,7 @@ function renderClients() {
 
 function articleRows(articles) {
   return articles.map((article) => `<tr class="${article.quantity === 0 ? 'out-of-stock' : ''}">
-    <td><strong>${escapeHtml(article.name)}</strong>${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(serialText(article.serialNumber))}</td><td>${escapeHtml(serialText(article.oeNumbers || []) || '—')}</td>
+    <td><strong>${escapeHtml(article.name)}</strong>${ownerText(article.owner) ? `<small>${escapeHtml(ownerText(article.owner))}</small>` : ''}${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(serialText(article.serialNumber))}</td><td>${escapeHtml(serialText(article.oeNumbers || []) || '—')}</td>
     <td>${escapeHtml(article.manufacturer)}<small>${escapeHtml(article.model)}</small></td>
     <td>${article.quantity === 0 ? '<span class="stock-empty">0 · Nema na zalihi</span>' : article.quantity}</td><td>${priceText(article.price)}</td>
     <td><div class="actions"><button class="action" data-edit-article="${article._id}">Uredi</button><button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
@@ -88,12 +90,13 @@ function updateSelects() {
   const clientSelect = $('#record-client');
   const clientValue = clientSelect.value;
   clientSelect.innerHTML = '<option value="">Odaberite klijenta</option>' + state.clients.map((client) =>
-    `<option value="${client._id}">${escapeHtml(`${client.firstName} ${client.lastName}${client.company ? ` · ${client.company}` : ''}`)}</option>`).join('');
+    `<option value="${client._id}">${escapeHtml(`${client.firstName} ${client.lastName}${client.company ? ` · ${client.company}` : ''}${ownerText(client.owner) ? ` · ${ownerText(client.owner)}` : ''}`)}</option>`).join('');
   clientSelect.value = clientValue;
+  const selectedClient = state.clients.find((client) => client._id === clientSelect.value);
   $$('.item-article').forEach((select) => {
     const value = select.value;
-    select.innerHTML = '<option value="">Odaberite artikal</option>' + state.articles.map((article) =>
-      `<option value="${article._id}" ${article.quantity + previouslyUsed(article._id) === 0 ? 'disabled' : ''}>${escapeHtml(`${article.name} · ${article.manufacturer} ${article.model} · ${serialText(article.serialNumber)} (${article.quantity + previouslyUsed(article._id)} dostupno)`)}</option>`).join('');
+    select.innerHTML = '<option value="">Odaberite artikal</option>' + state.articles.filter((article) => !selectedClient || article.owner === selectedClient.owner).map((article) =>
+      `<option value="${article._id}" ${article.quantity + previouslyUsed(article._id) === 0 ? 'disabled' : ''}>${escapeHtml(`${article.name} · ${article.manufacturer} ${article.model} · ${serialText(article.serialNumber)}${ownerText(article.owner) ? ` · ${ownerText(article.owner)}` : ''} (${article.quantity + previouslyUsed(article._id)} dostupno)`)}</option>`).join('');
     select.value = value;
   });
   updateItemLimits();
@@ -136,6 +139,14 @@ function openForm(kind, id) {
   form.reset();
   $('.form-error', form).hidden = true;
   form.elements.id.value = id || '';
+  const ownerChoice = $('.owner-choice', form);
+  const ownerSelect = form.elements.owner;
+  ownerChoice.hidden = state.user.role !== 'admin' || Boolean(entry);
+  ownerSelect.disabled = ownerChoice.hidden;
+  if (!ownerSelect.disabled) {
+    ownerSelect.innerHTML = state.users.map((user) => `<option value="${escapeHtml(user._id)}">${escapeHtml(user.username)}</option>`).join('');
+    ownerSelect.value = state.user._id;
+  }
   if (entry) {
     Object.keys(entry).forEach((key) => {
       if (form.elements[key]) form.elements[key].value = entry[key];
@@ -219,7 +230,7 @@ function showRecord(record) {
 function renderResults(target, records) {
   records.forEach((record) => state.records.set(record._id, record));
   target.innerHTML = `<p class="results-title">Pronađeno ispisa: ${records.length}</p><div class="table-wrap"><table><thead><tr><th>Datum</th><th>Klijent</th><th>Artikli</th><th></th></tr></thead><tbody>${records.map((record) =>
-    `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><strong>${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</strong>${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item) => `${escapeHtml(item.name)} (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button><button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>`;
+    `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><strong>${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</strong>${ownerText(record.owner) ? `<small>${escapeHtml(ownerText(record.owner))}</small>` : ''}${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item) => `${escapeHtml(item.name)} (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button><button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>`;
 }
 
 function renderGlobalResults(result) {
@@ -259,7 +270,7 @@ async function editRecord(record) {
   form.elements.clientId.value = record.clientId || '';
   form.elements.date.value = record.date;
   form.elements.note.value = record.note || '';
-  updateItemLimits();
+  updateSelects();
   $('#record-title').textContent = 'Uredi ispis';
   $('#record-submit').textContent = 'Spremi izmjene →';
   $('#cancel-record-edit').hidden = false;
@@ -277,6 +288,7 @@ window.addEventListener('hashchange', () => {
   if (state.user && ['artikli', 'novi-ispis'].includes(location.hash.slice(1))) run(refresh);
 });
 $('#record-items').addEventListener('change', updateItemLimits);
+$('#record-client').addEventListener('change', updateSelects);
 $('#record-items').addEventListener('input', updateItemLimits);
 $('#new-client').addEventListener('click', () => openForm('client'));
 $('#new-article').addEventListener('click', () => openForm('article'));
@@ -448,10 +460,12 @@ document.addEventListener('click', (event) => {
     $('#password-username').textContent = user.username;
     $('#password-dialog').showModal();
   }
-  if (button.dataset.deleteUser && window.confirm('Želite li obrisati ovog korisnika?')) {
+  if (button.dataset.deleteUser && window.confirm('Želite li obrisati ovog korisnika? Njegovi podaci ostaju dostupni administratorima.')) {
     run(async () => {
       await api(`/users/${button.dataset.deleteUser}`, { method: 'DELETE' });
       await refreshUsers();
+      await refresh();
+      refreshSearchResults();
       notice('Korisnik je obrisan.');
     });
   }

@@ -4,13 +4,13 @@ const { randomUUID } = require('node:crypto');
 const mongoose = require('mongoose');
 const createApp = require('../src/app');
 const { bootstrapAdmin } = require('../src/utils/users');
-const Article = require('../src/models/Article');
+const { prepareOwnership } = require('../src/utils/prepareOwnership');
 
 test('samostalni MongoDB odbija ispis bez promjene zaliha', { skip: !process.env.TEST_STANDALONE_URI }, async () => {
   const dbName = `emechanic_test_${randomUUID().replaceAll('-', '')}`;
   await mongoose.connect(process.env.TEST_STANDALONE_URI, { dbName, serverSelectionTimeoutMS: 5000 });
-  await Article.init();
   await bootstrapAdmin('admin', 'test-admin-password');
+  await prepareOwnership();
   const server = createApp({ sessionSecret: 'test-session-secret-with-at-least-32-characters' }).listen(0);
   try {
     await new Promise((resolve) => server.once('listening', resolve));
