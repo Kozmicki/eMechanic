@@ -35,16 +35,6 @@ Pristup evidenciji zahtijeva prijavu. Projekt je namijenjen lokalnom korištenju
 
 U postavkama web servisa na Renderu, pod **Environment**, postavite `HOST=0.0.0.0`. Lokalni `HOST=127.0.0.1` ne dopušta Renderovu proxyju pristup aplikaciji. `PORT` prepustite Renderu ili koristite port postavljen u njegovim varijablama; aplikacija čita `PORT` iz okruženja. Za Renderov HTTPS proxy postavite `COOKIE_SECURE=true` i `TRUST_PROXY=true`. Spremite promjene i ponovno pokrenite servis.
 
-## Testiranje
-
-`npm test` pokreće provjere. Za integracijske testove s MongoDB-om postavite `TEST_MONGODB_URI`, primjerice:
-
-```sh
-TEST_MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' npm test
-```
-
-Testovi stvaraju zasebnu privremenu bazu s nazivom `emechanic_test_...` i brišu je po završetku.
-
 ### Podaci uneseni tijekom početnog isprobavanja
 
 Podaci uneseni u početnoj testnoj aplikaciji sačuvani su u lokalnoj mapi `.local-mongodb-data/`, koja se ne objavljuje u Gitu. Za nastavak korištenja slijedite gornje upute za lokalni replica set. Podesite tajni ključ i administratorsku lozinku te pokrenite aplikaciju. Početni administrator izradit će se pri prvom pokretanju na toj bazi.
