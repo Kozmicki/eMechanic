@@ -283,6 +283,15 @@ function clientDetails(entry, showOwner) {
           `${detailField(`${label} - kilometri`, vehicle[field].kilometers)}${detailField(`${label} - datum`, vehicle[field].date ? dateText(vehicle[field].date) : '')}`).join('')}</dl></section>`).join('') || '<p class="detail-empty">Nema vozila.</p>'}`;
 }
 
+function articleDetails(entry, snapshot = false) {
+  return `<dl class="detail-grid">
+      ${detailField('Naziv', entry.name)}${detailField('Serijski brojevi', serialText(entry.serialNumber))}
+      ${detailField('OE brojevi', serialText(entry.oeNumbers || []))}${detailField('Proizvođač', entry.manufacturer)}
+      ${detailField('Model', entry.model)}${detailField(snapshot ? 'Količina na ispisu' : 'Količina', entry.quantity)}
+      ${detailField('Cijena', priceText(entry.price))}${!snapshot && state.user.role === 'admin' ? detailField('Vlasnik', ownerText(entry.owner).replace('Korisnik: ', '')) : ''}
+      ${detailField('Napomena', entry.note)}</dl>`;
+}
+
 function showEntityDetails(kind, id) {
   const entry = (kind === 'client' ? state.clients : state.articles).find((item) => item._id === id);
   if (!entry) return notice('Podaci nisu pronađeni. Ponovno učitajte stranicu.', true);
@@ -292,16 +301,12 @@ function showEntityDetails(kind, id) {
   edit.dataset[kind === 'client' ? 'editClient' : 'editArticle'] = id;
   edit.hidden = false;
   $('#entity-detail-current-client').hidden = true;
+  $('#entity-detail-current-article').hidden = true;
   $('#entity-detail-title').textContent = kind === 'client' ? 'Detalji klijenta' : 'Detalji artikla';
   if (kind === 'client') {
     $('#entity-detail').innerHTML = clientDetails(entry, true);
   } else {
-    $('#entity-detail').innerHTML = `<dl class="detail-grid">
-      ${detailField('Naziv', entry.name)}${detailField('Serijski brojevi', serialText(entry.serialNumber))}
-      ${detailField('OE brojevi', serialText(entry.oeNumbers || []))}${detailField('Proizvođač', entry.manufacturer)}
-      ${detailField('Model', entry.model)}${detailField('Količina', entry.quantity)}
-      ${detailField('Cijena', priceText(entry.price))}${state.user.role === 'admin' ? detailField('Vlasnik', ownerText(entry.owner).replace('Korisnik: ', '')) : ''}
-      ${detailField('Napomena', entry.note)}</dl>`;
+    $('#entity-detail').innerHTML = articleDetails(entry);
   }
   $('#entity-detail-dialog').showModal();
 }
@@ -312,20 +317,40 @@ function showRecordClient(id) {
   $('#entity-detail-title').textContent = 'Klijent u trenutku ispisa';
   $('#entity-detail').innerHTML = clientDetails(record.client, false);
   $('#entity-detail-edit').hidden = true;
+  $('#entity-detail-current-article').hidden = true;
   const current = $('#entity-detail-current-client');
   current.hidden = !state.clients.some((client) => client._id === record.clientId);
   current.dataset.clientId = record.clientId || '';
   $('#entity-detail-dialog').showModal();
 }
 
-function recordArticleDetails(item, owner) {
-  const article = state.articles.find((entry) => entry._id === item.articleId && entry.owner === owner);
-  const recordedOe = serialText(item.oeNumbers || []) || '';
-  const currentOe = serialText(article?.oeNumbers || []) || '';
-  return `<strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.manufacturer)} · ${escapeHtml(item.model)}</small>
+function currentRecordArticle(item, owner) {
+  return state.articles.find((entry) => entry._id === item.articleId && entry.owner === owner);
+}
+
+function showRecordArticle(id, index) {
+  const record = state.records.get(id);
+  const item = record?.items[index];
+  if (!item) return notice('Artikal na ispisu nije pronađen. Ponovno pretražite ispise.', true);
+  const article = currentRecordArticle(item, record.owner);
+  $('#entity-detail-title').textContent = 'Artikal na ispisu';
+  $('#entity-detail').innerHTML = articleDetails({ ...item, oeNumbers: article ? article.oeNumbers : item.oeNumbers }, true) +
+    (article ? '<p class="detail-empty">OE brojevi preuzeti su iz trenutačnih podataka artikla.</p>' : '');
+  $('#entity-detail-edit').hidden = true;
+  $('#entity-detail-current-client').hidden = true;
+  const current = $('#entity-detail-current-article');
+  current.hidden = !article;
+  current.dataset.recordId = id;
+  current.dataset.itemIndex = index;
+  $('#entity-detail-dialog').showModal();
+}
+
+function recordArticleDetails(item, record, index) {
+  const article = currentRecordArticle(item, record.owner);
+  const oeNumbers = serialText((article ? article.oeNumbers : item.oeNumbers) || []) || '—';
+  return `<button type="button" class="detail-link no-print" data-record-article="${record._id}" data-item-index="${index}">${escapeHtml(item.name)}</button><strong class="print-only">${escapeHtml(item.name)}</strong><small>${escapeHtml(item.manufacturer)} · ${escapeHtml(item.model)}</small>
     <small>Serijski brojevi: ${escapeHtml(serialText(item.serialNumber) || '—')}</small>
-    <small>OE brojevi na ispisu: ${escapeHtml(recordedOe || '—')}</small>
-    ${currentOe && currentOe !== recordedOe ? `<small>Trenutačni OE brojevi: ${escapeHtml(currentOe)}</small>` : ''}
+    <small>OE brojevi: ${escapeHtml(oeNumbers)}</small>
     <small class="article-note">Napomena artikla: ${escapeHtml(item.note || '—')}</small>`;
 }
 
@@ -337,8 +362,8 @@ function showRecord(record) {
   const client = record.client;
   $('#record-detail').innerHTML = `<div class="document-head"><div><h2>eMechanic</h2><span>Evidencijski ispis</span></div><strong>${dateText(record.date)}</strong></div>
     <div class="document-meta"><div><strong>Klijent</strong><br><button type="button" class="detail-link no-print" data-record-client="${record._id}">${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</button><span class="print-only">${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</span>${client.company ? `<br>${escapeHtml(client.company)}` : ''}<br>${escapeHtml(client.address)}<br>${escapeHtml(client.phone)}</div><div><strong>Broj evidencije</strong><br>${escapeHtml(record._id)}<br><strong>Datum</strong><br>${dateText(record.date)}</div></div>
-    <div class="table-wrap"><table class="document-table"><thead><tr><th>Artikal i podaci</th><th>Količina</th><th>Cijena</th><th>Ukupno</th></tr></thead><tbody>${record.items.map((item) =>
-      `<tr><td>${recordArticleDetails(item, record.owner)}</td><td>${item.quantity}</td><td>${priceText(item.price)}</td><td>${item.price == null ? '—' : money(item.quantity * item.price)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="table-wrap"><table class="document-table"><thead><tr><th>Artikal i podaci</th><th>Količina</th><th>Cijena</th><th>Ukupno</th></tr></thead><tbody>${record.items.map((item, index) =>
+      `<tr><td>${recordArticleDetails(item, record, index)}</td><td>${item.quantity}</td><td>${priceText(item.price)}</td><td>${item.price == null ? '—' : money(item.quantity * item.price)}</td></tr>`).join('')}</tbody></table></div>
     <div class="total">Ukupno: ${total}</div>${record.note ? `<div class="document-note"><strong>Napomena:</strong><br>${escapeHtml(record.note)}</div>` : ''}
     <p class="document-disclaimer">Ovaj dokument služi za evidenciju i nije fiskalni račun.</p>`;
   $('#record-admin-actions').innerHTML = state.user?.role === 'admin'
@@ -349,7 +374,7 @@ function showRecord(record) {
 function renderResults(target, records, { showHeading = true } = {}) {
   records.forEach((record) => state.records.set(record._id, record));
   target.innerHTML = `${showHeading ? `<section class="search-group search-group-records" aria-labelledby="date-records-heading"><div class="search-group-heading"><h2 id="date-records-heading">Ispisi</h2><span class="search-count">Pronađeno: ${records.length}</span></div>` : ''}<div class="table-wrap"><table><thead><tr><th>Datum</th><th>Klijent</th><th>Artikli</th><th></th></tr></thead><tbody>${records.map((record) =>
-    `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><button type="button" class="detail-link" data-record-client="${record._id}">${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</button>${ownerText(record.owner) ? `<small>${escapeHtml(ownerText(record.owner))}</small>` : ''}${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item) => `${escapeHtml(item.name)} (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button>${transferButton('records', record._id)}<button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>${showHeading ? '</section>' : ''}`;
+    `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><button type="button" class="detail-link" data-record-client="${record._id}">${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</button>${ownerText(record.owner) ? `<small>${escapeHtml(ownerText(record.owner))}</small>` : ''}${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item, index) => `<button type="button" class="detail-link" data-record-article="${record._id}" data-item-index="${index}">${escapeHtml(item.name)}</button> (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button>${transferButton('records', record._id)}<button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>${showHeading ? '</section>' : ''}`;
 }
 
 function renderGlobalResults(result) {
@@ -488,6 +513,20 @@ $('#entity-detail-current-client').addEventListener('click', (event) => {
     showEntityDetails('client', id);
   });
 });
+$('#entity-detail-current-article').addEventListener('click', (event) => {
+  const { recordId, itemIndex } = event.currentTarget.dataset;
+  run(async () => {
+    await refresh();
+    const record = state.records.get(recordId);
+    const item = record?.items[itemIndex];
+    const article = item && currentRecordArticle(item, record.owner);
+    if (!article) {
+      return notice('Artikal više nije dostupan. U ispisu su sačuvani njegovi raniji podaci.', true);
+    }
+    $('#entity-detail-dialog').close();
+    showEntityDetails('article', article._id);
+  });
+});
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
@@ -496,6 +535,7 @@ document.addEventListener('click', (event) => {
   if (button.dataset.viewClient) showEntityDetails('client', button.dataset.viewClient);
   if (button.dataset.viewArticle) showEntityDetails('article', button.dataset.viewArticle);
   if (button.dataset.recordClient) showRecordClient(button.dataset.recordClient);
+  if (button.dataset.recordArticle) showRecordArticle(button.dataset.recordArticle, button.dataset.itemIndex);
   if (button.dataset.editClient || button.dataset.editArticle) {
     if ($('#entity-detail-dialog').open) $('#entity-detail-dialog').close();
     openForm(button.dataset.editClient ? 'client' : 'article', button.dataset.editClient || button.dataset.editArticle);
