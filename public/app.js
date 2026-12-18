@@ -1,0 +1,416 @@
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const state = { clients: [], articles: [], users: [], user: null, records: new Map(), editRecord: null };
+const money = (value) => new Intl.NumberFormat('hr-HR', { style: 'currency', currency: 'EUR' }).format(value);
+const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+const dateText = (date) => date.split('-').reverse().join('.');
+$('.footer-year').textContent = new Date().getFullYear();
+
+async function api(path, options = {}) {
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...options.headers }
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    if (response.status === 401) location.replace('/');
+    throw new Error(body.message || `Pogreška poslužitelja (${response.status}).`);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+function notice(message, error = false) {
+  const element = $('#notice');
+  element.textContent = message;
+  element.className = error ? 'error' : '';
+  element.hidden = false;
+  window.clearTimeout(notice.timer);
+  notice.timer = window.setTimeout(() => { element.hidden = true; }, 6000);
+}
+
+function run(action, form) {
+  return Promise.resolve().then(action).catch((error) => {
+    const formError = form && $('.form-error', form);
+    if (formError && form.closest('dialog').open) {
+      formError.textContent = error.message;
+      formError.hidden = false;
+    } else {
+      notice(error.message, true);
+    }
+  });
+}
+
+function showPage() {
+  const id = location.hash.slice(1) || 'klijenti';
+  const page = document.getElementById(id);
+  const current = page && page.classList.contains('page') && (id !== 'administracija' || state.user?.role === 'admin') ? id : 'klijenti';
+  $$('.page').forEach((section) => { section.hidden = section.id !== current; });
+  $$('nav a').forEach((link) => link.classList.toggle('active', link.dataset.page === current));
+}
+
+function renderClients() {
+  const query = $('#client-filter').value.trim().toLocaleLowerCase('hr');
+  const clients = state.clients.filter((client) => [client.firstName, client.lastName, client.company, client.phone, client.address, client.note].join(' ').toLocaleLowerCase('hr').includes(query));
+  $('#clients-list').innerHTML = clients.map((client) => `<tr>
+    <td><strong>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}</strong>${client.note ? `<small class="article-note">${escapeHtml(client.note)}</small>` : ''}</td><td>${escapeHtml(client.company || '—')}</td>
+    <td>${escapeHtml(client.phone)}</td><td>${escapeHtml(client.address)}</td>
+    <td><div class="actions"><button class="action" data-edit-client="${client._id}">Uredi</button><button class="action delete" data-delete-client="${client._id}">Obriši</button></div></td>
+  </tr>`).join('') || '<tr><td class="empty" colspan="5">Nema klijenata za prikaz.</td></tr>';
+}
+
+function renderArticles() {
+  const query = $('#article-filter').value.trim().toLocaleLowerCase('hr');
+  const articles = state.articles.filter((article) => [article.name, article.serialNumber, article.manufacturer, article.model, article.note].join(' ').toLocaleLowerCase('hr').includes(query));
+  $('#articles-list').innerHTML = articles.map((article) => `<tr class="${article.quantity === 0 ? 'out-of-stock' : ''}">
+    <td><strong>${escapeHtml(article.name)}</strong>${article.note ? `<small class="article-note">${escapeHtml(article.note)}</small>` : ''}</td><td>${escapeHtml(article.serialNumber)}</td>
+    <td>${escapeHtml(article.manufacturer)}<small>${escapeHtml(article.model)}</small></td>
+    <td>${article.quantity === 0 ? '<span class="stock-empty">0 · Nema na zalihi</span>' : article.quantity}</td><td>${money(article.price)}</td>
+    <td><div class="actions"><button class="action" data-edit-article="${article._id}">Uredi</button><button class="action delete" data-delete-article="${article._id}">Obriši</button></div></td>
+  </tr>`).join('') || '<tr><td class="empty" colspan="6">Nema artikala za prikaz.</td></tr>';
+}
+
+function updateSelects() {
+  const clientSelect = $('#record-client');
+  const clientValue = clientSelect.value;
+  clientSelect.innerHTML = '<option value="">Odaberite klijenta</option>' + state.clients.map((client) =>
+    `<option value="${client._id}">${escapeHtml(`${client.firstName} ${client.lastName}${client.company ? ` · ${client.company}` : ''}`)}</option>`).join('');
+  clientSelect.value = clientValue;
+  $$('.item-article').forEach((select) => {
+    const value = select.value;
+    select.innerHTML = '<option value="">Odaberite artikal</option>' + state.articles.map((article) =>
+      `<option value="${article._id}" ${article.quantity + previouslyUsed(article._id) === 0 ? 'disabled' : ''}>${escapeHtml(`${article.name} · ${article.manufacturer} ${article.model} · ${article.serialNumber} (${article.quantity + previouslyUsed(article._id)} dostupno)`)}</option>`).join('');
+    select.value = value;
+  });
+  updateItemLimits();
+}
+
+function previouslyUsed(id) {
+  const record = state.editRecord;
+  return record?.stockApplied ? record.items.filter((item) => item.articleId === id)
+    .reduce((sum, item) => sum + item.quantity, 0) : 0;
+}
+
+function updateItemLimits() {
+  const rows = $$('.item-row');
+  for (const row of rows) {
+    const select = $('.item-article', row);
+    const input = $('.item-quantity', row);
+    const article = state.articles.find((item) => item._id === select.value);
+    const used = rows.filter((other) => other !== row && $('.item-article', other).value === select.value)
+      .reduce((sum, other) => sum + (Number($('.item-quantity', other).value) || 0), 0);
+    const available = article ? Math.max(0, article.quantity + previouslyUsed(article._id) - used) : null;
+    if (available === null) input.removeAttribute('max');
+    else input.max = available;
+    input.setCustomValidity(available !== null && Number(input.value) > available
+      ? `Preostala dostupna količina je ${available}.` : '');
+    $('.availability', row).textContent = article ? `Preostalo za ovu stavku: ${available}` : '';
+  }
+}
+
+async function refresh() {
+  [state.clients, state.articles] = await Promise.all([api('/clients'), api('/articles')]);
+  renderClients();
+  renderArticles();
+  updateSelects();
+}
+
+function openForm(kind, id) {
+  const form = $(`#${kind}-form`);
+  const collection = kind === 'client' ? state.clients : state.articles;
+  const entry = collection.find((item) => item._id === id);
+  form.reset();
+  $('.form-error', form).hidden = true;
+  form.elements.id.value = id || '';
+  if (entry) {
+    Object.keys(entry).forEach((key) => {
+      if (form.elements[key]) form.elements[key].value = entry[key];
+    });
+  }
+  $(`#${kind}-title`).textContent = kind === 'client' ? (entry ? 'Uredi klijenta' : 'Novi klijent') : (entry ? 'Uredi artikal' : 'Novi artikal');
+  $(`#${kind}-dialog`).showModal();
+}
+
+async function saveForm(form, kind) {
+  const data = Object.fromEntries(new FormData(form));
+  const id = data.id;
+  delete data.id;
+  if (kind === 'article') {
+    data.quantity = Number(data.quantity);
+    data.price = Number(data.price);
+    if (id) data.__v = Number(data.__v);
+    else delete data.__v;
+  }
+  await api(`/${kind}s${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) });
+  $(`#${kind}-dialog`).close();
+  await refresh();
+  notice(kind === 'client' ? 'Klijent je spremljen.' : 'Artikal je spremljen.');
+}
+
+function addItem() {
+  const row = document.createElement('div');
+  row.className = 'item-row';
+  row.innerHTML = '<label>Artikal <span>*</span><select class="item-article" required></select><small class="availability"></small></label><label>Količina <span>*</span><input class="item-quantity" type="number" min="1" step="1" value="1" required></label><button class="remove-item" type="button" aria-label="Ukloni stavku">×</button>';
+  $('#record-items').append(row);
+  updateSelects();
+}
+
+function showRecord(record) {
+  state.records.set(record._id, record);
+  $('#record-alert').hidden = true;
+  const total = record.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const client = record.client;
+  $('#record-detail').innerHTML = `<div class="document-head"><div><h2>eMechanic</h2><span>Evidencijski ispis</span></div><strong>${dateText(record.date)}</strong></div>
+    <div class="document-meta"><div><strong>Klijent</strong><br>${escapeHtml(client.firstName)} ${escapeHtml(client.lastName)}${client.company ? `<br>${escapeHtml(client.company)}` : ''}<br>${escapeHtml(client.address)}<br>${escapeHtml(client.phone)}</div><div><strong>Broj evidencije</strong><br>${escapeHtml(record._id)}<br><strong>Datum</strong><br>${dateText(record.date)}</div></div>
+    <div class="table-wrap"><table class="document-table"><thead><tr><th>Artikal</th><th>Serijski broj</th><th>Količina</th><th>Cijena</th><th>Ukupno</th></tr></thead><tbody>${record.items.map((item) =>
+      `<tr><td><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.manufacturer)} · ${escapeHtml(item.model)}</small></td><td>${escapeHtml(item.serialNumber)}</td><td>${item.quantity}</td><td>${money(item.price)}</td><td>${money(item.quantity * item.price)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="total">Ukupno: ${money(total)}</div>${record.note ? `<div class="document-note"><strong>Napomena:</strong><br>${escapeHtml(record.note)}</div>` : ''}
+    <p class="document-disclaimer">Ovaj dokument služi za evidenciju i nije fiskalni račun.</p>`;
+  $('#record-admin-actions').innerHTML = state.user?.role === 'admin'
+    ? `<button type="button" class="button secondary" data-edit-record="${record._id}">Uredi</button> <button type="button" class="button secondary" data-delete-record="${record._id}">Obriši</button>` : '';
+  $('#record-dialog').showModal();
+}
+
+function renderResults(target, records) {
+  records.forEach((record) => state.records.set(record._id, record));
+  target.innerHTML = `<p class="results-title">Pronađeno ispisa: ${records.length}</p><div class="table-wrap"><table><thead><tr><th>Datum</th><th>Klijent</th><th>Artikli</th><th></th></tr></thead><tbody>${records.map((record) =>
+    `<tr data-record-row="${record._id}"><td>${dateText(record.date)}</td><td><strong>${escapeHtml(record.client.firstName)} ${escapeHtml(record.client.lastName)}</strong>${record.client.company ? `<small>${escapeHtml(record.client.company)}</small>` : ''}</td><td>${record.items.map((item) => `${escapeHtml(item.name)} (${item.quantity})`).join(', ')}</td><td><div class="actions"><button class="action" data-view-record="${record._id}">Pregledaj →</button>${state.user?.role === 'admin' ? `<button class="action" data-edit-record="${record._id}">Uredi</button><button class="action delete" data-delete-record="${record._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="4">Nema ispisa za odabrane uvjete.</td></tr>'}</tbody></table></div>`;
+}
+
+function resetRecordForm() {
+  state.editRecord = null;
+  const form = $('#record-form');
+  form.reset();
+  $('#record-items').replaceChildren();
+  addItem();
+  form.elements.date.value = localDate();
+  $('#record-title').textContent = 'Novi ispis';
+  $('#record-submit').textContent = 'Izradi ispis →';
+  $('#cancel-record-edit').hidden = true;
+  $('#edit-warning').hidden = true;
+}
+
+async function editRecord(record) {
+  await refresh();
+  state.editRecord = record;
+  if ($('#record-dialog').open) $('#record-dialog').close();
+  location.hash = 'novi-ispis';
+  const form = $('#record-form');
+  form.reset();
+  $('#record-items').replaceChildren();
+  for (const item of record.items) {
+    addItem();
+    const row = $('#record-items').lastElementChild;
+    $('.item-article', row).value = item.articleId || '';
+    $('.item-quantity', row).value = item.quantity;
+  }
+  form.elements.clientId.value = record.clientId || '';
+  form.elements.date.value = record.date;
+  form.elements.note.value = record.note || '';
+  updateItemLimits();
+  $('#record-title').textContent = 'Uredi ispis';
+  $('#record-submit').textContent = 'Spremi izmjene →';
+  $('#cancel-record-edit').hidden = false;
+  const needsSelection = !record.clientId || !state.clients.some((client) => client._id === record.clientId) ||
+    record.items.some((item) => !item.articleId || !state.articles.some((article) => article._id === item.articleId));
+  const warning = $('#edit-warning');
+  warning.textContent = !record.stockApplied
+    ? 'Stariji ispis nije automatski smanjio zalihu. Ponovno odaberite klijenta i artikle; pri spremanju će se odabrane količine odbiti.'
+    : 'Klijent ili artikal iz ispisa više ne postoji. Prije spremanja odaberite zamjenu.';
+  warning.hidden = record.stockApplied && !needsSelection;
+}
+
+window.addEventListener('hashchange', () => {
+  showPage();
+  if (state.user && ['artikli', 'novi-ispis'].includes(location.hash.slice(1))) run(refresh);
+});
+$('#record-items').addEventListener('change', updateItemLimits);
+$('#record-items').addEventListener('input', updateItemLimits);
+$('#new-client').addEventListener('click', () => openForm('client'));
+$('#new-article').addEventListener('click', () => openForm('article'));
+$('#client-filter').addEventListener('input', renderClients);
+$('#article-filter').addEventListener('input', renderArticles);
+$('#client-form').addEventListener('submit', (event) => { event.preventDefault(); const form = event.currentTarget; run(() => saveForm(form, 'client'), form); });
+$('#article-form').addEventListener('submit', (event) => { event.preventDefault(); const form = event.currentTarget; run(() => saveForm(form, 'article'), form); });
+$('#add-item').addEventListener('click', addItem);
+$('#cancel-record-edit').addEventListener('click', resetRecordForm);
+$('#print-record').addEventListener('click', () => window.print());
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.close) document.getElementById(button.dataset.close).close();
+  if (button.dataset.editClient) openForm('client', button.dataset.editClient);
+  if (button.dataset.editArticle) openForm('article', button.dataset.editArticle);
+  if (button.dataset.viewRecord) showRecord(state.records.get(button.dataset.viewRecord));
+  if (button.dataset.editRecord) run(() => editRecord(state.records.get(button.dataset.editRecord)));
+  if (button.dataset.deleteRecord) {
+    const record = state.records.get(button.dataset.deleteRecord);
+    const message = record.stockApplied
+      ? 'Obrisati ispis i vratiti njegove količine na zalihu?'
+      : 'Obrisati stariji ispis? Njegove količine nisu automatski skinute sa zalihe i neće se vraćati.';
+    if (window.confirm(message)) run(async () => {
+      const result = await api(`/records/${record._id}`, { method: 'DELETE', body: JSON.stringify({ __v: record.__v }) });
+      if ($('#record-dialog').open) $('#record-dialog').close();
+      state.records.delete(record._id);
+      $$(`[data-record-row="${record._id}"]`).forEach((row) => row.remove());
+      if (state.editRecord?._id === record._id) resetRecordForm();
+      try {
+        await refresh();
+        refreshSearchResults();
+        notice(result.missingArticles.length ? `Ispis je obrisan. Zaliha nije vraćena za obrisane artikle: ${result.missingArticles.join(', ')}.` : 'Ispis je obrisan, a zalihe usklađene.');
+      } catch (error) {
+        notice(`Ispis je obrisan, ali osvježavanje nije uspjelo. Ponovno učitajte stranicu. ${error.message}`, true);
+      }
+    });
+  }
+  if (button.classList.contains('remove-item')) {
+    if ($$('.item-row').length === 1) return notice('Ispis mora sadržavati barem jednu stavku.', true);
+    button.closest('.item-row').remove();
+    updateItemLimits();
+  }
+  const kind = button.dataset.deleteClient ? 'client' : button.dataset.deleteArticle ? 'article' : null;
+  if (kind && window.confirm(`Želite li obrisati ${kind === 'client' ? 'klijenta' : 'artikal'}? Postojeći ispisi ostaju sačuvani.`)) {
+    run(async () => {
+      await api(`/${kind}s/${button.dataset.deleteClient || button.dataset.deleteArticle}`, { method: 'DELETE' });
+      await refresh();
+      notice(kind === 'client' ? 'Klijent je obrisan.' : 'Artikal je obrisan.');
+    });
+  }
+});
+
+$('#record-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submitButton = $('#record-submit');
+  submitButton.disabled = true;
+  run(async () => {
+    let requireReload = false;
+    try {
+      const items = $$('.item-row').map((row) => ({ articleId: $('.item-article', row).value, quantity: Number($('.item-quantity', row).value) }));
+      const editing = state.editRecord;
+      const result = await api(editing ? `/records/${editing._id}` : '/records', {
+        method: editing ? 'PUT' : 'POST',
+        body: JSON.stringify({ clientId: form.elements.clientId.value, date: form.elements.date.value, note: form.elements.note.value, items, ...(editing ? { __v: editing.__v } : {}) })
+      });
+      const record = editing ? result.record : result;
+      resetRecordForm();
+      try {
+        await refresh();
+      } catch (error) {
+        requireReload = true;
+        showRecord(record);
+        $('#record-alert').textContent = `Ispis je spremljen, ali stanje artikala nije osvježeno. Ponovno učitajte stranicu. ${error.message}`;
+        $('#record-alert').hidden = false;
+        return;
+      }
+      showRecord(record);
+      if (editing) refreshSearchResults();
+      if (editing && result.missingArticles.length) {
+        $('#record-alert').textContent = `Ispis je spremljen. Zaliha nije vraćena za obrisane artikle: ${result.missingArticles.join(', ')}.`;
+        $('#record-alert').hidden = false;
+      } else {
+        notice('Ispis je spremljen.');
+      }
+    } finally {
+      if (!requireReload) submitButton.disabled = false;
+    }
+  });
+});
+
+function localDate() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function refreshSearchResults() {
+  if ($('#search-results').children.length) $('#search-form').requestSubmit();
+  if ($('#date-results').children.length) $('#date-search-form').requestSubmit();
+}
+
+$('#search-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const params = new URLSearchParams(new FormData(event.currentTarget));
+  run(async () => renderResults($('#search-results'), await api(`/records?${params}`)));
+});
+$('#date-search-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const params = new URLSearchParams(new FormData(event.currentTarget));
+  run(async () => renderResults($('#date-results'), await api(`/records?${params}`)));
+});
+
+showPage();
+$('#record-form').elements.date.value = localDate();
+addItem();
+
+function renderUsers() {
+  $('#users-list').innerHTML = state.users.map((user) => `<tr><td><strong>${escapeHtml(user.username)}</strong></td><td>${user.role === 'admin' ? 'Administrator' : 'Korisnik'}</td><td><div class="actions"><button class="action" data-reset-password="${user._id}">Promijeni lozinku</button>${user.role === 'user' ? `<button class="action delete" data-delete-user="${user._id}">Obriši</button>` : ''}</div></td></tr>`).join('') || '<tr><td class="empty" colspan="3">Nema korisnika.</td></tr>';
+}
+
+async function refreshUsers() {
+  state.users = await api('/users');
+  renderUsers();
+}
+
+$('#new-user').addEventListener('click', () => {
+  $('#user-form').reset();
+  $('#user-form .form-error').hidden = true;
+  $('#user-dialog').showModal();
+});
+$('#user-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  run(async () => {
+    await api('/users', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+    $('#user-dialog').close();
+    await refreshUsers();
+    notice('Korisnik je spremljen.');
+  }, form);
+});
+$('#password-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  run(async () => {
+    const user = state.users.find((item) => item._id === form.elements.id.value);
+    await api(`/users/${form.elements.id.value}/password`, { method: 'PUT', body: JSON.stringify({ password: form.elements.password.value }) });
+    $('#password-dialog').close();
+    form.reset();
+    if (user.username === state.user.username) return location.replace('/');
+    notice('Lozinka je promijenjena. Korisnik se mora ponovno prijaviti.');
+  }, form);
+});
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.resetPassword) {
+    const user = state.users.find((item) => item._id === button.dataset.resetPassword);
+    const form = $('#password-form');
+    form.reset();
+    $('.form-error', form).hidden = true;
+    form.elements.id.value = user._id;
+    $('#password-username').textContent = user.username;
+    $('#password-dialog').showModal();
+  }
+  if (button.dataset.deleteUser && window.confirm('Želite li obrisati ovog korisnika?')) {
+    run(async () => {
+      await api(`/users/${button.dataset.deleteUser}`, { method: 'DELETE' });
+      await refreshUsers();
+      notice('Korisnik je obrisan.');
+    });
+  }
+});
+$('#logout').addEventListener('click', () => run(async () => {
+  await api('/auth/logout', { method: 'POST', body: '{}' });
+  location.replace('/');
+}));
+
+run(async () => {
+  state.user = await api('/auth/me');
+  $('#current-user').textContent = `${state.user.username} · ${state.user.role === 'admin' ? 'administrator' : 'korisnik'}`;
+  if (state.user.role === 'admin') {
+    $('nav .admin-only').hidden = false;
+    await refreshUsers();
+  }
+  showPage();
+  await refresh();
+});

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prijava | eMechanic</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/auth.css">
+  <script src="/login.js" defer></script>
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="login-brand"><span class="brand-icon">eM</span><strong>eMechanic</strong></div>
+    <p class="eyebrow">DOBRO DOŠLI</p>
+    <h1>Prijavite se</h1>
+    <p class="login-intro">Unesite podatke za pristup evidenciji servisa.</p>
+    <form id="login-form">
+      <p class="form-error" role="alert" hidden></p>
+      <label>Korisničko ime<input name="username" autocomplete="username" required maxlength="40"></label>
+      <label>Lozinka<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="button primary" type="submit">Prijavi se →</button>
+    </form>
+    <footer class="app-footer">© <span class="footer-year"></span> eMechanic. Sva prava pridržana. <span>Developed by Nenad Kežić</span></footer>
+  </main>
+</body>
+</html>

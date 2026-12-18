@@ -1,0 +1,5 @@
+node_modules/
+.env
+coverage/
+.local-mongodb-data/
+npm-debug.log*

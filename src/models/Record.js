@@ -1,0 +1,30 @@
+const mongoose = require('mongoose');
+
+const clientSnapshot = new mongoose.Schema({
+  firstName: String,
+  lastName: String,
+  company: String,
+  phone: String,
+  address: String
+}, { _id: false });
+
+const itemSnapshot = new mongoose.Schema({
+  articleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Article' },
+  serialNumber: String,
+  name: String,
+  manufacturer: String,
+  model: String,
+  quantity: Number,
+  price: Number
+}, { _id: false });
+
+const recordSchema = new mongoose.Schema({
+  clientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Client' },
+  client: { type: clientSnapshot, required: true },
+  items: { type: [itemSnapshot], required: true },
+  date: { type: String, required: true, index: true },
+  note: { type: String, maxlength: 2000, default: '' },
+  stockApplied: { type: Boolean, default: false }
+}, { timestamps: true });
+
+module.exports = mongoose.model('Record', recordSchema);

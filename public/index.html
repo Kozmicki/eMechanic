@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>eMechanic | Evidencija servisa</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/auth.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="#klijenti"><span class="brand-icon">eM</span><span>eMechanic<small>EVIDENCIJA SERVISA</small></span></a>
+      <p class="nav-label">IZBORNIK</p>
+      <nav aria-label="Glavni izbornik">
+        <a href="#klijenti" data-page="klijenti"><span>◉</span> Klijenti</a>
+        <a href="#artikli" data-page="artikli"><span>▦</span> Artikli</a>
+        <a href="#novi-ispis" data-page="novi-ispis"><span>＋</span> Novi ispis</a>
+        <a href="#pretraga" data-page="pretraga"><span>⌕</span> Pretraga ispisa</a>
+        <a href="#razdoblje" data-page="razdoblje"><span>▤</span> Ispisi po datumu</a>
+        <a href="#administracija" data-page="administracija" class="admin-only" hidden><span>⚙</span> Administracija</a>
+      </nav>
+      <div class="sidebar-foot">Jednostavna evidencija<br><strong>za vaš servis.</strong></div>
+    </aside>
+    <main>
+      <header class="topbar"><span>VAŠ RADNI PROSTOR</span><span class="account"><span id="current-user"></span><button id="logout" type="button">Odjava</button></span></header>
+      <div class="content">
+        <div id="notice" role="status" aria-live="polite" hidden></div>
+        <section id="klijenti" class="page">
+          <div class="page-heading"><div><p class="eyebrow">ADRESAR</p><h1>Klijenti</h1><p>Upravljajte podacima svojih klijenata na jednom mjestu.</p></div><button id="new-client" class="button primary">＋ Novi klijent</button></div>
+          <div class="card">
+            <div class="card-heading"><div><h2>Popis klijenata</h2><p>Svi vaši klijenti i kontaktni podaci.</p></div><input id="client-filter" class="filter" type="search" placeholder="Pretraži klijente..." aria-label="Pretraži klijente"></div>
+            <div class="table-wrap"><table><thead><tr><th>Ime i prezime</th><th>Tvrtka</th><th>Telefon</th><th>Adresa</th><th></th></tr></thead><tbody id="clients-list"></tbody></table></div>
+          </div>
+        </section>
+        <section id="artikli" class="page" hidden>
+          <div class="page-heading"><div><p class="eyebrow">INVENTAR</p><h1>Artikli</h1><p>Pregledajte i ažurirajte podatke o svojim artiklima.</p></div><button id="new-article" class="button primary">＋ Novi artikal</button></div>
+          <div class="card">
+            <div class="card-heading"><div><h2>Popis artikala</h2><p>Dostupne i trenutačno nedostupne stavke.</p></div><input id="article-filter" class="filter" type="search" placeholder="Pretraži artikle..." aria-label="Pretraži artikle"></div>
+            <div class="table-wrap"><table><thead><tr><th>Artikal</th><th>Serijski broj</th><th>Proizvođač / model</th><th>Količina</th><th>Cijena</th><th></th></tr></thead><tbody id="articles-list"></tbody></table></div>
+          </div>
+        </section>
+        <section id="novi-ispis" class="page" hidden>
+          <div class="page-heading"><div><p class="eyebrow">RADNA EVIDENCIJA</p><h1 id="record-title">Novi ispis</h1><p>Odaberite klijenta i artikle te izradite pregled stavki.</p></div></div>
+          <form id="record-form" class="card form-card">
+            <div class="card-heading"><div><h2>Podaci ispisa</h2><p>Ovo je evidencijski ispis, ne fiskalni račun.</p></div></div>
+            <p id="edit-warning" class="form-error" role="status" hidden></p>
+            <div class="form-grid">
+              <label>Klijent <span>*</span><select name="clientId" id="record-client" required></select></label>
+              <label>Datum <span>*</span><input type="date" name="date" required></label>
+            </div>
+            <div class="section-title"><div><h3>Stavke</h3><p>Dodajte jedan ili više artikala.</p></div><button class="button secondary" id="add-item" type="button">＋ Dodaj stavku</button></div>
+            <div id="record-items"></div>
+            <label>Napomena<textarea name="note" rows="3" maxlength="2000" placeholder="Upišite napomenu, ako je potrebna"></textarea></label>
+            <div class="form-actions"><span class="hint">* Obvezno polje</span><button id="cancel-record-edit" class="button secondary" type="button" hidden>Odustani od uređivanja</button><button id="record-submit" class="button primary" type="submit">Izradi ispis →</button></div>
+          </form>
+        </section>
+        <section id="pretraga" class="page" hidden>
+          <div class="page-heading"><div><p class="eyebrow">ARHIVA</p><h1>Pretraga ispisa</h1><p>Pronađite ispis prema klijentu, tvrtki ili artiklu.</p></div></div>
+          <div class="card"><form id="search-form" class="search-bar"><label>Pojam za pretragu<input name="q" type="search" maxlength="200" placeholder="Ime i prezime, tvrtka ili artikal"></label><button class="button primary">Pretraži</button></form><div id="search-results"></div></div>
+        </section>
+        <section id="razdoblje" class="page" hidden>
+          <div class="page-heading"><div><p class="eyebrow">ARHIVA</p><h1>Ispisi po datumu</h1><p>Pregledajte sve ispise u odabranom vremenskom razdoblju.</p></div></div>
+          <div class="card"><form id="date-search-form" class="search-bar"><label>Od datuma<input name="from" type="date" required></label><label>Do datuma<input name="to" type="date" required></label><button class="button primary">Prikaži ispise</button></form><div id="date-results"></div></div>
+        </section>
+        <section id="administracija" class="page admin-only" hidden>
+          <div class="page-heading"><div><p class="eyebrow">ADMINISTRACIJA</p><h1>Korisnici</h1><p>Upravljajte korisničkim računima i pristupom.</p></div><button id="new-user" class="button primary">＋ Novi korisnik</button></div>
+          <div class="card"><div class="card-heading"><div><h2>Korisnički računi</h2><p>Administratori mogu upravljati računima; korisnici pristupaju evidenciji.</p></div></div><div class="table-wrap"><table><thead><tr><th>Korisničko ime</th><th>Uloga</th><th></th></tr></thead><tbody id="users-list"></tbody></table></div></div>
+        </section>
+      </div>
+      <footer class="app-footer">© <span class="footer-year"></span> eMechanic. Sva prava pridržana. <span>Developed by Nenad Kežić</span></footer>
+    </main>
+  </div>
+  <dialog id="client-dialog">
+    <form id="client-form" class="dialog-body">
+      <div class="dialog-heading"><div><p class="eyebrow">ADRESAR</p><h2 id="client-title">Novi klijent</h2></div><button type="button" class="close" data-close="client-dialog" aria-label="Zatvori">×</button></div>
+      <p class="form-error" role="alert" hidden></p>
+      <input type="hidden" name="id">
+      <div class="form-grid"><label>Ime <span>*</span><input name="firstName" required maxlength="100"></label><label>Prezime <span>*</span><input name="lastName" required maxlength="100"></label></div>
+      <label>Tvrtka <small>(neobvezno)</small><input name="company" maxlength="200"></label>
+      <div class="form-grid"><label>Telefon <span>*</span><input name="phone" type="tel" required maxlength="100"></label><label>Adresa <span>*</span><input name="address" required maxlength="300"></label></div>
+      <label>Napomena <small>(neobvezno)</small><textarea name="note" rows="3" maxlength="2000" placeholder="Napomena o klijentu"></textarea></label>
+      <div class="form-actions"><button type="button" class="button secondary" data-close="client-dialog">Odustani</button><button class="button primary">Spremi klijenta</button></div>
+    </form>
+  </dialog>
+  <dialog id="article-dialog">
+    <form id="article-form" class="dialog-body">
+      <div class="dialog-heading"><div><p class="eyebrow">INVENTAR</p><h2 id="article-title">Novi artikal</h2></div><button type="button" class="close" data-close="article-dialog" aria-label="Zatvori">×</button></div>
+      <p class="form-error" role="alert" hidden></p>
+      <input type="hidden" name="id">
+      <input type="hidden" name="__v">
+      <div class="form-grid"><label>Naziv <span>*</span><input name="name" required maxlength="200"></label><label>Serijski broj <span>*</span><input name="serialNumber" required maxlength="100"></label><label>Proizvođač <span>*</span><input name="manufacturer" required maxlength="200"></label><label>Model <span>*</span><input name="model" required maxlength="200"></label><label>Količina <span>*</span><input name="quantity" type="number" min="0" step="1" required></label><label>Cijena (€) <span>*</span><input name="price" type="number" min="0" step="0.01" required></label></div>
+      <label>Napomena <small>(neobvezno)</small><textarea name="note" rows="3" maxlength="2000" placeholder="Napomena o artiklu"></textarea></label>
+      <div class="form-actions"><button type="button" class="button secondary" data-close="article-dialog">Odustani</button><button class="button primary">Spremi artikal</button></div>
+    </form>
+  </dialog>
+  <dialog id="record-dialog" class="record-dialog">
+    <div class="dialog-body"><div class="dialog-heading no-print"><div><p class="eyebrow">PREGLED</p><h2>Detalji ispisa</h2></div><button type="button" class="close" data-close="record-dialog" aria-label="Zatvori">×</button></div><p id="record-alert" class="form-error no-print" role="status" hidden></p><div id="record-detail"></div><div class="form-actions no-print"><span id="record-admin-actions"></span><button type="button" class="button secondary" data-close="record-dialog">Zatvori</button><button type="button" id="print-record" class="button primary">Ispiši / Spremi PDF</button></div></div>
+  </dialog>
+  <dialog id="user-dialog">
+    <form id="user-form" class="dialog-body">
+      <div class="dialog-heading"><div><p class="eyebrow">ADMINISTRACIJA</p><h2>Novi korisnik</h2></div><button type="button" class="close" data-close="user-dialog" aria-label="Zatvori">×</button></div>
+      <p class="form-error" role="alert" hidden></p>
+      <label>Korisničko ime <span>*</span><input name="username" required minlength="3" maxlength="40" pattern="[a-z0-9._-]+" autocomplete="off"></label>
+      <label>Lozinka <span>*</span><input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+      <label>Uloga <span>*</span><select name="role"><option value="user">Korisnik</option><option value="admin">Administrator</option></select></label>
+      <div class="form-actions"><button type="button" class="button secondary" data-close="user-dialog">Odustani</button><button class="button primary">Spremi korisnika</button></div>
+    </form>
+  </dialog>
+  <dialog id="password-dialog">
+    <form id="password-form" class="dialog-body">
+      <div class="dialog-heading"><div><p class="eyebrow">ADMINISTRACIJA</p><h2>Promjena lozinke</h2><p id="password-username"></p></div><button type="button" class="close" data-close="password-dialog" aria-label="Zatvori">×</button></div>
+      <p class="form-error" role="alert" hidden></p>
+      <input type="hidden" name="id">
+      <label>Nova lozinka <span>*</span><input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+      <div class="form-actions"><button type="button" class="button secondary" data-close="password-dialog">Odustani</button><button class="button primary">Promijeni lozinku</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

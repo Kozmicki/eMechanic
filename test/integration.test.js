@@ -1,0 +1,241 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const mongoose = require('mongoose');
+const createApp = require('../src/app');
+const { bootstrapAdmin } = require('../src/utils/users');
+const Record = require('../src/models/Record');
+const Article = require('../src/models/Article');
+
+test('API čuva ispise i omogućuje pretragu nakon izmjena i brisanja', { skip: !process.env.TEST_MONGODB_URI }, async () => {
+  const dbName = `emechanic_test_${randomUUID().replaceAll('-', '')}`;
+  await mongoose.connect(process.env.TEST_MONGODB_URI, { dbName, serverSelectionTimeoutMS: 5000 });
+  await Article.init();
+  await bootstrapAdmin('admin', 'test-admin-password');
+  const server = createApp({ sessionSecret: 'test-session-secret-with-at-least-32-characters' }).listen(0);
+  try {
+    await new Promise((resolve) => server.once('listening', resolve));
+    const base = `http://127.0.0.1:${server.address().port}/api`;
+    let cookie = '';
+    async function request(path, method = 'GET', body, session = cookie) {
+      const response = await fetch(base + path, {
+        method, headers: { 'Content-Type': 'application/json', ...(session ? { Cookie: session } : {}) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      });
+      return { status: response.status, body: response.status === 204 ? null : await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0] };
+    }
+
+    const loginPage = await fetch(`http://127.0.0.1:${server.address().port}/`);
+    const html = await loginPage.text();
+    assert.match(html, /Prijavite se/);
+    assert.doesNotMatch(html, /Popis klijenata/);
+    const protectedPage = await fetch(`http://127.0.0.1:${server.address().port}/index.html`, { redirect: 'manual' });
+    assert.equal(protectedPage.status, 302);
+    const encodedPage = await fetch(`http://127.0.0.1:${server.address().port}/%69ndex.html`, { redirect: 'manual' });
+    assert.notEqual(encodedPage.status, 200);
+    assert.equal((await request('/clients', 'GET', undefined, '')).status, 401);
+    assert.equal((await request('/auth/login', 'POST', { username: 'admin', password: 'pogresno' }, '')).status, 401);
+    const login = await request('/auth/login', 'POST', { username: 'admin', password: 'test-admin-password' }, '');
+    assert.equal(login.status, 200);
+    cookie = login.cookie;
+    assert.equal((await request('/auth/me')).body.role, 'admin');
+    const newUser = await request('/users', 'POST', { username: 'korisnik', password: 'test-user-password', role: 'user' });
+    assert.equal(newUser.status, 201);
+    const regularLogin = await request('/auth/login', 'POST', { username: 'korisnik', password: 'test-user-password' }, '');
+    assert.equal(regularLogin.status, 200);
+    const regularCookie = regularLogin.cookie;
+    assert.equal((await request('/users', 'GET', undefined, regularCookie)).status, 403);
+    assert.equal((await request('/clients', 'GET', undefined, regularCookie)).status, 200);
+    assert.equal((await request('/users', 'POST', { username: 'drugi', password: 'test-user-password', role: 'admin' }, regularCookie)).status, 403);
+    assert.equal((await request(`/users/${newUser.body._id}/password`, 'PUT', { password: 'changed-password-123' })).status, 200);
+    assert.equal((await request('/clients', 'GET', undefined, regularCookie)).status, 401);
+
+    const client = (await request('/clients', 'POST', {
+      firstName: 'Ana', lastName: 'Anić', company: 'Servis d.o.o.', phone: '123', address: 'Ulica 1', note: 'Napomena klijenta'
+    })).body;
+    const article = (await request('/articles', 'POST', {
+      serialNumber: 'S.1', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, note: 'Napomena artikla'
+    })).body;
+    assert.ok(client._id);
+    assert.ok(article._id);
+    assert.equal(client.note, 'Napomena klijenta');
+    assert.equal(article.note, 'Napomena artikla');
+    const sameSerial = await request('/articles', 'POST', {
+      serialNumber: ' s.1 ', name: 'Drugi', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
+    });
+    assert.equal(sameSerial.status, 409);
+    assert.match(sameSerial.body.message, /serijskim brojem/);
+    const sameName = await request('/articles', 'POST', {
+      serialNumber: 'S.2', name: ' FILTER ', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
+    });
+    assert.equal(sameName.status, 409);
+    assert.match(sameName.body.message, /nazivom/);
+    const allowed = await request('/articles', 'POST', {
+      serialNumber: 'S.2', name: 'Drugi', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
+    });
+    assert.equal(allowed.status, 201);
+    const updateDuplicate = await request(`/articles/${allowed.body._id}`, 'PUT', {
+      serialNumber: 'S.2', name: 'filter', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
+    });
+    assert.equal(updateDuplicate.status, 409);
+    assert.match(updateDuplicate.body.message, /nazivom/);
+    const simultaneousDuplicates = await Promise.all(['S.3', 'S.4'].map((serialNumber) => request('/articles', 'POST', {
+      serialNumber, name: 'Istovremeno', manufacturer: 'Primjer', model: 'A', quantity: 1, price: 1
+    })));
+    assert.deepEqual(simultaneousDuplicates.map((result) => result.status).sort(), [201, 409]);
+    assert.equal((await request(`/clients/${client._id}`, 'PUT', { firstName: 'Ana' })).status, 400);
+    assert.equal((await request(`/articles/${article._id}`, 'PUT', { name: 'Filter' })).status, 400);
+    assert.equal((await request('/articles', 'POST', {
+      serialNumber: 'x', name: 'x', manufacturer: 'x', model: 'x', quantity: -1, price: 1
+    })).status, 400);
+    assert.equal((await request('/records', 'POST', {
+      clientId: client._id, date: '2024-02-30', items: [{ articleId: article._id, quantity: 1 }]
+    })).status, 400);
+    assert.equal((await request('/records', 'POST', {
+      clientId: client._id, date: '2024-02-29', items: [{ articleId: article._id, quantity: 0 }]
+    })).status, 400);
+    assert.equal((await request('/records', 'POST', {
+      clientId: client._id, date: '2024-02-29', items: [{ articleId: article._id, quantity: 6 }]
+    })).status, 400);
+    assert.equal((await request('/records', 'POST', {
+      clientId: client._id, date: '2024-02-29', items: [{ articleId: article._id, quantity: 3 }, { articleId: article._id, quantity: 3 }]
+    })).status, 400);
+    const empty = (await request('/articles', 'POST', {
+      serialNumber: '0', name: 'Nedostupno', manufacturer: 'x', model: 'x', quantity: 0, price: 1
+    })).body;
+    assert.equal((await request('/records', 'POST', {
+      clientId: client._id, date: '2024-02-29', items: [{ articleId: empty._id, quantity: 1 }]
+    })).status, 400);
+    assert.equal((await request('/records', 'POST', {
+      clientId: client._id, date: '2024-02-29',
+      items: [{ articleId: article._id, quantity: 1 }, { articleId: empty._id, quantity: 1 }]
+    })).status, 400);
+    assert.equal((await request('/articles')).body.find((item) => item._id === article._id).quantity, 5);
+
+    const created = await request('/records', 'POST', {
+      clientId: client._id, date: '2024-02-29', note: 'Zamjena',
+      items: [{ articleId: article._id, quantity: 1 }, { articleId: article._id, quantity: 1 }]
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.items[0].price, 12.5);
+    assert.equal(created.body.stockApplied, true);
+    assert.equal((await request('/articles')).body.find((item) => item._id === article._id).quantity, 3);
+    assert.equal((await request(`/articles/${article._id}`, 'PUT', {
+      serialNumber: 'S.1', name: 'Filter', manufacturer: 'Primjer', model: 'A', quantity: 5, price: 12.5, __v: article.__v
+    })).status, 409);
+
+    const concurrent = (await request('/articles', 'POST', {
+      serialNumber: 'C', name: 'Konkurentni', manufacturer: 'x', model: 'x', quantity: 3, price: 1
+    })).body;
+    const order = { clientId: client._id, date: '2024-03-01', items: [{ articleId: concurrent._id, quantity: 3 }] };
+    const simultaneous = await Promise.all([request('/records', 'POST', order), request('/records', 'POST', order)]);
+    assert.deepEqual(simultaneous.map((result) => result.status).sort(), [201, 400]);
+    const remaining = (await request('/articles')).body.find((item) => item._id === concurrent._id);
+    assert.equal(remaining.quantity, 0);
+    assert.equal((await request('/records?q=Konkurentni')).body.length, 1);
+    const editableArticle = (await request('/articles', 'POST', {
+      serialNumber: 'E', name: 'Za uređivanje', manufacturer: 'x', model: 'x', quantity: 5, price: 10
+    })).body;
+    const editPayload = {
+      clientId: client._id, date: '2024-04-01', note: 'Prva', items: [{ articleId: editableArticle._id, quantity: 2 }]
+    };
+    const editable = (await request('/records', 'POST', editPayload)).body;
+    const updatedUser = await request('/auth/login', 'POST', { username: 'korisnik', password: 'changed-password-123' }, '');
+    assert.equal((await request(`/records/${editable._id}`, 'PUT', { ...editPayload, __v: editable.__v }, updatedUser.cookie)).status, 403);
+    assert.equal((await request(`/records/${editable._id}`, 'DELETE', { __v: editable.__v }, updatedUser.cookie)).status, 403);
+    const changed = await request(`/records/${editable._id}`, 'PUT', {
+      ...editPayload, __v: editable.__v, note: 'Nova', items: [{ articleId: editableArticle._id, quantity: 4 }]
+    });
+    assert.equal(changed.status, 200);
+    assert.equal(changed.body.record.note, 'Nova');
+    assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 1);
+    assert.equal((await request(`/records/${editable._id}`, 'PUT', {
+      ...editPayload, __v: editable.__v, items: [{ articleId: editableArticle._id, quantity: 1 }]
+    })).status, 409);
+    assert.equal((await request(`/records/${editable._id}`, 'PUT', {
+      ...editPayload, __v: changed.body.record.__v, items: [{ articleId: editableArticle._id, quantity: 6 }]
+    })).status, 400);
+    assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 1);
+    const reduced = await request(`/records/${editable._id}`, 'PUT', {
+      ...editPayload, __v: changed.body.record.__v, items: [{ articleId: editableArticle._id, quantity: 1 }]
+    });
+    assert.equal(reduced.status, 200);
+    assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 4);
+    assert.equal((await request(`/records/${editable._id}`, 'DELETE', { __v: changed.body.record.__v })).status, 409);
+    assert.equal((await request(`/records/${editable._id}`, 'DELETE', { __v: reduced.body.record.__v })).status, 200);
+    assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 5);
+
+    const legacy = await Record.collection.insertOne({
+      client: { firstName: 'Stari', lastName: 'Ispis' },
+      items: [{ name: 'Za uređivanje', quantity: 2, price: 10 }], date: '2024-05-01', note: '', __v: 0
+    });
+    assert.equal((await request(`/records/${legacy.insertedId}`, 'DELETE', { __v: 0 })).status, 200);
+    assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 5);
+    const legacyForEdit = await Record.collection.insertOne({
+      client: { firstName: 'Stari', lastName: 'Ispis' },
+      items: [{ name: 'Za uređivanje', quantity: 2, price: 10 }], date: '2024-05-01', note: '', __v: 0
+    });
+    const editedLegacy = await request(`/records/${legacyForEdit.insertedId}`, 'PUT', {
+      ...editPayload, __v: 0, items: [{ articleId: editableArticle._id, quantity: 2 }]
+    });
+    assert.equal(editedLegacy.status, 200);
+    assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 3);
+    assert.equal((await request(`/records/${legacyForEdit.insertedId}`, 'DELETE', { __v: editedLegacy.body.record.__v })).status, 200);
+    assert.equal((await request('/articles')).body.find((item) => item._id === editableArticle._id).quantity, 5);
+
+    const missingArticle = (await request('/articles', 'POST', {
+      serialNumber: 'D', name: 'Obrisani artikal', manufacturer: 'x', model: 'x', quantity: 1, price: 1
+    })).body;
+    const missingRecord = (await request('/records', 'POST', {
+      clientId: client._id, date: '2024-06-01', items: [{ articleId: missingArticle._id, quantity: 1 }]
+    })).body;
+    await request(`/articles/${missingArticle._id}`, 'DELETE');
+    const removed = await request(`/records/${missingRecord._id}`, 'DELETE', { __v: missingRecord.__v });
+    assert.deepEqual(removed.body.missingArticles, ['Obrisani artikal']);
+    const overflowArticle = (await request('/articles', 'POST', {
+      serialNumber: 'O', name: 'Velika zaliha', manufacturer: 'x', model: 'x', quantity: 1, price: 1
+    })).body;
+    const overflowRecord = (await request('/records', 'POST', {
+      clientId: client._id, date: '2024-06-02', items: [{ articleId: overflowArticle._id, quantity: 1 }]
+    })).body;
+    assert.equal((await request(`/articles/${overflowArticle._id}`, 'PUT', {
+      serialNumber: 'O', name: 'Velika zaliha', manufacturer: 'x', model: 'x',
+      quantity: Number.MAX_SAFE_INTEGER, price: 1
+    })).status, 200);
+    assert.equal((await request(`/records/${overflowRecord._id}`, 'DELETE', { __v: overflowRecord.__v })).status, 400);
+    assert.equal((await request('/records?q=Velika%20zaliha')).body.length, 1);
+    const updatedClient = await request(`/clients/${client._id}`, 'PUT', {
+      firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2'
+    });
+    assert.equal(updatedClient.status, 200);
+    assert.equal(updatedClient.body.note, 'Napomena klijenta');
+    const clientWithNewNote = await request(`/clients/${client._id}`, 'PUT', {
+      firstName: 'Ana', lastName: 'Novo', company: '', phone: '123', address: 'Ulica 2', note: 'Nova napomena'
+    });
+    assert.equal(clientWithNewNote.body.note, 'Nova napomena');
+    const updated = await request(`/articles/${article._id}`, 'PUT', {
+      serialNumber: 'S.1', name: 'Novi naziv', manufacturer: 'Primjer', model: 'A', quantity: 3, price: 99, note: 'Nova napomena'
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.note, 'Nova napomena');
+    assert.equal((await request(`/clients/${client._id}`, 'DELETE')).status, 204);
+    assert.equal((await request(`/articles/${article._id}`, 'DELETE')).status, 204);
+
+    for (const query of ['Ana Anić', 'Servis d.o.o.', 'Filter', 'S.1']) {
+      const result = await request(`/records?q=${encodeURIComponent(query)}&from=2024-02-29&to=2024-02-29`);
+      assert.equal(result.body.length, 1, query);
+      assert.equal(result.body[0].client.lastName, 'Anić');
+      assert.equal(result.body[0].items[0].price, 12.5);
+    }
+    assert.equal((await request('/records?q=Sx1')).body.length, 0);
+    assert.equal((await request('/records?from=2024-02-29&to=2024-02-29')).body.length, 1);
+    assert.equal((await request('/records?from=2024-03-02&to=2024-03-03')).body.length, 0);
+    assert.equal((await request('/records?from=2024-03-02&to=2024-03-01')).status, 400);
+    assert.equal((await request('/auth/logout', 'POST', {})).status, 204);
+    assert.equal((await request('/records')).status, 401);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  }
+});
