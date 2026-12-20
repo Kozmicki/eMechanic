@@ -31,3 +31,11 @@ Aplikacija ne dohvaća podatke iz TecDoca ni drugog vanjskog kataloga. Podudaran
 
 Pristup evidenciji zahtijeva prijavu. Projekt je namijenjen lokalnom korištenju ili zaštićenoj privatnoj mreži; nemojte ga izlagati internetu bez HTTPS-a i dodatne sigurnosne konfiguracije. Za HTTPS preko pouzdanog obrnutog proxyja postavite `COOKIE_SECURE=true` i `TRUST_PROXY=true` te spriječite izravan pristup Node.js poslužitelju.
 
+### DigitalOcean App Platform
+
+- Pokretanje: `npm start`. HTTP port komponente mora odgovarati varijabli `PORT` (npr. `8080`).
+- Postavite `HOST=0.0.0.0` kako bi aplikacija bila dostupna health checku preko interne mreže. Bez varijable `HOST` server također sluša na `0.0.0.0`; `HOST=127.0.0.1` iz `.env.example` namijenjen je samo lokalnom korištenju i uzrokuje `connection refused` na App Platformu.
+- Postavite `MONGODB_URI`, jedinstveni `SESSION_SECRET` od najmanje 32 znaka te administratorske podatke `ADMIN_USERNAME` i `ADMIN_PASSWORD` kao varijable okruženja. Nemojte pohranjivati tajne u repozitorij.
+- Za HTTPS preko platforminog proxyja postavite `COOKIE_SECURE=true` i `TRUST_PROXY=true`. HTTP health check može koristiti putanju `/`, dostupnu bez prijave.
+- Nakon izmjene varijabli ponovno deployajte aplikaciju. Server počinje slušati tek nakon uspješnog povezivanja s bazom i pripreme podataka.
+

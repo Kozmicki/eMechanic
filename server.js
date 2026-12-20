@@ -12,7 +12,7 @@ async function start() {
     throw new Error('Postavite jedinstveni SESSION_SECRET od najmanje 32 znaka u .env datoteci.');
   }
   const port = process.env.PORT || 3000;
-  const host = process.env.HOST || '127.0.0.1';
+  const host = process.env.HOST || '0.0.0.0';
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   await bootstrapAdmin(process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD);
   try {
